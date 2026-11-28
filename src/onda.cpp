@@ -53,7 +53,6 @@ void onda::aggiorna_centri()
 
 void onda::update()
 {
-     aggiorna_centri();
     for (int i = 0; i < _def.numero_oggetti; ++i)
         _oggetti[i]->update();
 }

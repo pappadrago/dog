@@ -57,6 +57,8 @@ namespace megadog_s1 {
     constexpr int piattaforme_count = sizeof(piattaforme) / sizeof(piattaforme[0]);
     // piattaforme_mobili: nessuno
     constexpr enemy_def enemies[] = {
+    { enemy_tipo::MOVE_FLYER, enemy_attr::ATTR_BOMB, 60, 68, 80 },  // col 22
+
         { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 360, 208, 80 },  // col 22
         { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 760, 208, 80 },  // col 47
         { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 1320, 416, 80 },  // col 82

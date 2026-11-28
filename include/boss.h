@@ -27,6 +27,8 @@ enum class boss_tipo : uint8_t
 class boss : public live_obj
 {
 public:
+    bn::optional<bn::sprite_animate_action<8>> actionStand;
+    bn::optional<bn::sprite_animate_action<8>> actionWalk;
     int16_t colpi_rimasti;
     int16_t colpi_totali;
     bn::fixed dimensione;   // lato dello sprite (o del bounding box)

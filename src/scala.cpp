@@ -128,6 +128,13 @@ bool scala::appoggia_in_cima(live_obj& o)
 
 void scala::aggiorna(live_obj& o)
 {
+    if (!o.scala_corrente && bn::abs(o.chr_x - x_centro()) > 16)
+    {
+        if (o.scala_bloccata == this)
+            o.scala_bloccata = nullptr;   // lo faceva già prova_aggancio() uscendo dalla colonna
+        return;
+    }
+
     if (o.scala_corrente == this)
         muovi(o);
     else if (!o.scala_corrente && !prova_aggancio(o))

@@ -56,6 +56,8 @@ void item::update()
 {
     if (!active)
         return;
+    if (onGround && ticks2action == 0 && bn::abs(chr_x - g_dog->chr_x) > 280)
+        return;   // fermo e lontano: nessuna gravità. 280 > 240, quindi update_graphics() lo ha già nascosto    
     update_physics();
     update_graphics();
 }

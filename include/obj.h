@@ -24,9 +24,8 @@ class obj
 public:
     bn::optional<bn::sprite_ptr>               sprite;
 
-    bn::optional<bn::sprite_animate_action<8>> actionStand;
-    bn::optional<bn::sprite_animate_action<8>> actionWalk;
-    bn::optional<bn::sprite_item>              spriteItems;
+
+
 
     bn::fixed chr_y = 512 - 200;
     bn::fixed chr_x = 100;

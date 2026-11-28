@@ -42,7 +42,7 @@ void spike::imposta_fase()
     for (int d : durate)
         ciclo += d;
 
-    uint32_t fase = uint32_t((uint64_t(g_ostacoli_ticks) + def.sfasamento) % ciclo);
+    uint32_t fase = (g_ostacoli_ticks + def.sfasamento) % ciclo;
     uint32_t inizio = 0;
 
     for (int i = 0; i < 5; ++i)

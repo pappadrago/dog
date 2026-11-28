@@ -148,6 +148,14 @@ void show_intro_screen()
 int main()
 {
     bn::core::init();
+
+    BN_LOG("sizeof(enemy) = ", sizeof(enemy));
+    BN_LOG("sizeof(boss) = ", sizeof(boss));
+    BN_LOG("sizeof(bomb) = ", sizeof(bomb));
+    BN_LOG("sizeof(dog) = ", sizeof(dog));
+    BN_LOG("sizeof(bau) = ", sizeof(bau));
+    BN_LOG("sizeof(item) = ", sizeof(item));
+
     g_music_on = carica_salvataggio().musica_attiva;
     if (g_music_on)
         bn::music_items::superfrog_title.play(0.25);
@@ -234,6 +242,7 @@ int main()
             carica_collisione_schema(g_schema);   // PRIMA di tutto: porte/nemici/item/piattaforme ne dipendono
 
             static bn::unique_ptr<platform_map> plat_map;
+            plat_map.reset();   // libera prima il vecchio: niente picco da 2 buffer
             plat_map.reset(new platform_map(get_schema_sprite_level_bg_item(g_schema)));
 
             bn::regular_bg_item item_scrivibile(
@@ -590,9 +599,9 @@ int main()
                 if (g_dog->life <= 0)
                     game_over = true;
 
-                BN_LOG("iwram statica: ", bn::memory::used_static_iwram());
-                //BN_LOG("ewram statica: ", bn::memory::used_static_ewram());
-                BN_LOG("iwram stack:   ", bn::memory::used_stack_iwram());
+                // BN_LOG("iwram statica: ", bn::memory::used_static_iwram());
+                // BN_LOG("ewram statica: ", bn::memory::used_static_ewram());
+                // BN_LOG("iwram stack:   ", bn::memory::used_stack_iwram());
             }
 
             // ------------------------------------------------------------

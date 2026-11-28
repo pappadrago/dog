@@ -22,7 +22,10 @@ class enemy;
 class dog : public live_obj
 {
 public:
-
+    bn::optional<bn::sprite_item>              spriteItems;
+        bn::optional<bn::sprite_animate_action<8>> actionStand;
+    bn::optional<bn::sprite_animate_action<8>> actionWalk;
+    
     int score = 0;
 
     // Contatori dello schema corrente (usati solo dall'HUD)

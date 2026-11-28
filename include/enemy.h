@@ -23,7 +23,15 @@ enum enemy_tipo : uint8_t
     MOVE_MELEE,            // si avvicina fino a melee_range, poi si ferma e attacca
     MOVE_GHOST,            // si avvicina passando attraverso i muri
     MOVE_GHOST_SHY,         // si avvicina passando attraverso i muri solo se dog NON lo guarda
-    MOVE_TURRET         // fermo, spara proiettili a intervalli regolari
+    MOVE_TURRET,        // fermo, spara proiettili a intervalli regolari
+    MOVE_HOPPER,        // salta a ripetizione verso dog
+    MOVE_KITER,         // mantiene la distanza da dog
+    MOVE_AMBUSH,        // fermo finché dog non è vicino, poi balza
+    MOVE_FLYER,         // (già presente)
+    MOVE_DASHER,        // pattuglia, avvisa e scatta in linea retta
+    MOVE_BOUNCER,       // rimbalza di continuo
+    MOVE_BLINKER,       // scompare e ricompare vicino a dog
+    MOVE_SLEEPER        // dorme finché dog non è vicino    
 };
 
 // ---------- ATTRIBUTO = bitmask attacco/difese ----------
@@ -46,7 +54,7 @@ enum enemy_attr : int32_t
     ATTR_MINA = 1 << 13,
     ATTR_LIGHTNING = 1 << 14,
     ATTR_BULLET = 1 << 15,
-    ATTR_PROJ_MASK = ATTR_ARROW | ATTR_GRAVITY_ARROW | ATTR_BOMB | ATTR_SHELL | ATTR_FIREBALL | ATTR_MINA| ATTR_BULLET | ATTR_LIGHTNING,   // maschera per proiettili
+    ATTR_PROJ_MASK = ATTR_ARROW | ATTR_GRAVITY_ARROW | ATTR_BOMB | ATTR_SHELL | ATTR_FIREBALL | ATTR_MINA | ATTR_BULLET | ATTR_LIGHTNING,   // maschera per proiettili
     // bit 15 = segno di int16_t: usa solo bit 0..14
 };
 
@@ -82,6 +90,8 @@ struct enemy_def
 class enemy : public live_obj
 {
 public:
+    bn::optional<bn::sprite_animate_action<8>> actionStand;
+    bn::optional<bn::sprite_animate_action<8>> actionWalk;
     void throw_bomb();
     void throw_shell();   // variante mortaio: arco alto, esplode al primo impatto
     void throw_arrow();
@@ -92,13 +102,29 @@ public:
     void throw_fulmine();
     void melee();
 
-    uint8_t tipo = 0;
     uint16_t attributo = 0;
+    uint8_t  tipo = 0;
+    uint8_t  currentAction;
+    bool     distrutto = false;
+    uint16_t attack_cd = 0;
+    int16_t vita_residua_ticks = -1;   // era int: il massimo è 600
+    const enemy_def* def_origine = nullptr;   // != nullptr: nemico di tabella, rinasce dopo l'eliminazione
 
-    // --- stato ---
-    uint8_t   currentAction;      // ACTION_STAND/MOVE/ATTACK/STUN
-    uint16_t  attack_cd = 0;
-    uint16_t  jump_cd = 0;
+
+    __extension__ union
+    {
+        struct   // tutti i pattern tranne FLYER
+        {
+            uint16_t jump_cd;   // timer/cooldown generico
+            uint8_t  fase;      // stato: AMBUSH, DASHER, BLINKER, SLEEPER
+        };
+        struct   // FLYER
+        {
+            uint16_t flyer_fase;     // angolo dell'onda, 0..359
+            int16_t  flyer_home_x;
+            int16_t  flyer_home_y;
+        };
+    };
 
     explicit enemy(const enemy_def& def);
 
@@ -111,13 +137,6 @@ public:
     void beHitByCassa(int damage);
 
     void takeDamage(int damage);
-
-    int  vita_residua_ticks = -1;   // -1 = nessun limite; >=0 = nemico evocato, sparisce a 0
-    bool distrutto = false;         // true quando la magia si esaurisce: va rimosso da g_enemies
-    const enemy_def* def_origine = nullptr;   // != nullptr: nemico di tabella, rinasce dopo l'eliminazione
-
-
-    bn::optional<bn::sprite_animate_action<9>> actionDeath;
 
     bool is_dead() const { return currentAction == ACTION_DEAD; }
     void die(int _dir);
@@ -145,6 +164,14 @@ private:
     void move_ghost();
     void move_ghost_shy();
     void move_turret();
+    void move_hopper();
+    void move_kiter();
+    void move_ambush();
+    void move_flyer();
+    void move_dasher();
+    void move_bouncer();
+    void move_blinker();
+    void move_sleeper();
     // helper
     bool  dog_in_sight() const;
     bool  dog_is_looking_at_me() const;
@@ -174,7 +201,7 @@ namespace enemy_config {
     // Offset verticale di spawn rispetto al nemico (centro del sprite).
     constexpr bn::fixed SPAWN_Y_OFFSET = bn::fixed(-4);
 
-        // --- TURRET ---
+    // --- TURRET ---
     constexpr int TURRET_FIRE_PERIOD = 90;          // frame tra due colpi
     constexpr bn::fixed TURRET_MUZZLE_X = bn::fixed(14);  // distanza della bocca dal centro, nel verso di dir
     constexpr bn::fixed TURRET_MUZZLE_Y = bn::fixed(4);   // distanza della bocca dal centro, in verticale

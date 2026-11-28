@@ -307,7 +307,7 @@ bool spawn_boss_schema(int schema)
     {
 
     case 1:
-        g_boss.emplace(2300, 17 * 8, 12, boss_tipo::SUMMONER);
+        g_boss.emplace(2300, 17 * 8, 12, boss_tipo::SPIRALE);
         return true;
     case 2:
         g_boss.emplace(100 * 16, 17 * 8, 14, boss_tipo::TELEPORTER);

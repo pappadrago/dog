@@ -19,6 +19,8 @@
 
 BN_CODE_IWRAM void live_obj::apply_friction()
 {
+        if (chr_vx == ZERO)
+        return;
     bn::fixed ground_friction = GROUND_FRICTION;
     if (onGround)
     {

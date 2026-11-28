@@ -48,14 +48,15 @@ bomb::bomb(const bomb_def& def)
     sprite->set_bg_priority(tipoProjec == BOMB_BOMB ? 1 : 0);
     sprite->set_camera(g_camera);
 
-
-    int B = 18;
-    actionFulmine = bn::create_sprite_animate_action_once(
-        *sprite, BOMB_EXPLOSION_FRAME_TICKS, bn::sprite_items::diecloud.tiles_item(), B + 0, B + 1, B + 2, B + 1);
-    B = 36;
-    actionThunder = bn::create_sprite_animate_action_once(
-        *sprite, BOMB_EXPLOSION_FRAME_TICKS, bn::sprite_items::diecloud.tiles_item(), B + 0, B + 1, B + 2, B + 3, B + 4, B + 5, B + 6);
-
+    if (tipoProjec == BOMB_FULMINE)
+    {
+        int B = 18;
+        actionFulmine = bn::create_sprite_animate_action_once(
+            *sprite, BOMB_EXPLOSION_FRAME_TICKS, bn::sprite_items::diecloud.tiles_item(), B + 0, B + 1, B + 2, B + 1);
+        B = 36;
+        actionThunder = bn::create_sprite_animate_action_once(
+            *sprite, BOMB_EXPLOSION_FRAME_TICKS, bn::sprite_items::diecloud.tiles_item(), B + 0, B + 1, B + 2, B + 3, B + 4, B + 5, B + 6);
+    }
 
     if (tipoProjec == BOMB_BULLET) {
 
@@ -106,9 +107,9 @@ void bomb::explode()
     screen_shake(GROUND_POUND_SHAKE_TICKS, GROUND_POUND_SHAKE_AMP);
     chr_vx = chr_vy = ZERO;
     sprite->set_visible(true);
-    actionExplode->reset();
-    actionThunder->reset();
-    actionFulmine->reset();
+    if (actionExplode) actionExplode->reset();
+    if (actionThunder) actionThunder->reset();
+    if (actionFulmine) actionFulmine->reset();
     bn::sound_items::bomb.play();
 }
 

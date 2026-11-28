@@ -23,6 +23,33 @@ namespace {
     constexpr bn::fixed ENEMY_CHASE_RANGE = bn::fixed(64);
     constexpr uint16_t ENEMY_JUMP_PERIOD = 90;
     constexpr uint16_t ENEMY_ATTACK_PERIOD = 120;
+    constexpr uint16_t HOPPER_PAUSE = 40;
+    constexpr bn::fixed KITE_NEAR = bn::fixed(56);
+    constexpr bn::fixed KITE_FAR = bn::fixed(96);
+    constexpr bn::fixed AMBUSH_RANGE_X = bn::fixed(48);
+    constexpr bn::fixed AMBUSH_RANGE_Y = bn::fixed(32);
+    constexpr bn::fixed AMBUSH_LUNGE_VX = bn::fixed(2.5);
+    constexpr uint16_t AMBUSH_RECOVERY = 60;
+    constexpr bn::fixed FLYER_RANGE = bn::fixed(64);
+    constexpr bn::fixed FLYER_AMP = bn::fixed(10);
+    constexpr bn::fixed FLYER_SWOOP_RANGE = bn::fixed(40);
+    constexpr bn::fixed FLYER_SWOOP_MAX_DROP = bn::fixed(64);
+    // DASHER
+    constexpr bn::fixed DASHER_SPEED = bn::fixed(3.0);
+    constexpr bn::fixed DASHER_ALIGN_Y = bn::fixed(16);
+    constexpr uint16_t DASHER_AVVISO = 30;
+    constexpr uint16_t DASHER_SCATTO_MAX = 40;
+    constexpr uint16_t DASHER_RECUPERO = 45;
+    // BOUNCER
+    constexpr bn::fixed BOUNCER_VX = bn::fixed(0.8);
+    // BLINKER
+    constexpr uint16_t BLINK_HIDE = 45;
+    constexpr uint16_t BLINK_COOLDOWN = 90;
+    constexpr int BLINK_DIST = 40;
+    // SLEEPER
+    constexpr bn::fixed SLEEP_WAKE_RANGE = bn::fixed(72);
+    constexpr bn::fixed SLEEP_LOSE_RANGE = bn::fixed(160);
+    constexpr uint16_t SLEEP_LOSE_TICKS = 180;
 }
 
 // genera un nuovo bonus item e lo droppa nel mondo
@@ -74,7 +101,7 @@ enemy::enemy(const enemy_def& def)
         break;
     case enemy_tipo::MOVE_TURRET:
         spr_itm = bn::sprite_items::zombie;   // placeholder 32x32
-        break;        
+        break;
     default:
         break;
     }
@@ -118,6 +145,17 @@ void enemy::init(const enemy_def& def)
     chr_x = bn::fixed(def.x);
     ticks2action = def.delay;
     currentAction = ACTION_MOVE;
+    if (tipo == MOVE_FLYER)
+    {
+        flyer_fase = g_rng.get_int(360);   // i flyer di uno stesso schema non ondeggiano in sincrono
+        flyer_home_x = def.x;
+        flyer_home_y = def.y;
+    }
+    else
+    {
+        jump_cd = 0;
+        fase = 0;
+    }
     update_graphics();
 }
 
@@ -125,11 +163,10 @@ void enemy::update()
 {
     if (is_dead())
     {
-        if (actionDeath && sprite->visible())
+        if (sprite->visible())
             update_death();
         return;
     }
-
     if (vita_residua_ticks >= 0)
     {
         vita_residua_ticks--;
@@ -139,6 +176,12 @@ void enemy::update()
             return;
         }
     }
+
+    // lontano da dog e fermo: niente fisica, IA né grafica
+    bool stabile = onGround || tipo == MOVE_FLYER || tipo == MOVE_GHOST || tipo == MOVE_GHOST_SHY;
+    if (stabile && currentAction != ACTION_STUN &&
+        (dist_to_dog() > 280 || disty_to_dog() > 160))
+        return;
 
     // il dog stordito/invulnerabile non cambia nulla qui; lo STUN invece blocca IA e attacco
     update_physics();
@@ -160,7 +203,7 @@ void enemy::update_physics()
     chr_vx += chr_accx;
     chr_vx = cap(chr_vx, max_vx);
     chr_x += chr_vx;
-    if (tipo != MOVE_GHOST && tipo != MOVE_GHOST_SHY) {
+    if (tipo != MOVE_GHOST && tipo != MOVE_GHOST_SHY && tipo != MOVE_FLYER) {
         apply_map();
         apply_gravity();
     }
@@ -173,7 +216,7 @@ void enemy::update_graphics()
     sprite->set_x(chr_x - HALF_SCREEN_W);
     sprite->set_y(chr_y - HALF_SCREEN_H);
     sprite->set_horizontal_flip(
-        dir == (tipo==MOVE_TURRET?DIR_RIGHT:DIR_LEFT));
+        dir == (tipo == MOVE_TURRET ? DIR_RIGHT : DIR_LEFT));
 
     if (onGround && chr_vx.integer() == 0) actionStand->update();
     else                                   actionWalk->update();
@@ -198,6 +241,14 @@ void enemy::update_movement()
     case MOVE_GHOST_SHY:    move_ghost_shy();   break;
     case MOVE_MELEE:        move_melee();       break;
     case MOVE_TURRET:       move_turret();      break;
+    case MOVE_HOPPER:       move_hopper();      break;
+    case MOVE_KITER:        move_kiter();       break;
+    case MOVE_AMBUSH:       move_ambush();      break;
+    case MOVE_FLYER:        move_flyer();       break;
+    case MOVE_DASHER:       move_dasher();      break;
+    case MOVE_BOUNCER:      move_bouncer();     break;
+    case MOVE_BLINKER:      move_blinker();     break;
+    case MOVE_SLEEPER:      move_sleeper();     break;
     default: break;
     }
 }
@@ -308,6 +359,319 @@ void enemy::move_turret()
         face_dog();      // l'asset deve guardare a DESTRA: update_graphics() flippa con DIR_LEFT
 }
 
+void enemy::move_hopper()
+{
+    chr_accx = 0;
+
+    if (jump_cd > 0)
+        jump_cd--;
+
+    if (jump_cd == 0 && onGround && dog_in_sight())
+    {
+        face_dog();
+        chr_vy = ENEMY_MEDIUM_JUMP_VY;
+        chr_vx = max_vx * dir;          // a terra la frizione lo ferma subito all'atterraggio
+        jump_cd = HOPPER_PAUSE;
+    }
+}
+
+void enemy::move_kiter()
+{
+    chr_accx = 0;
+    if (jump_cd > 0)
+        jump_cd--;
+
+    if (!dog_in_sight())
+        return;
+
+    face_dog();                         // guarda sempre dog, anche mentre arretra
+
+    bn::fixed d = dist_to_dog();
+    int verso = 0;                      // direzione in cui vuole muoversi
+    if (d < KITE_NEAR)
+        verso = -dir;                   // dog troppo vicino: arretra
+    else if (d > KITE_FAR)
+        verso = dir;                    // dog troppo lontano: si avvicina
+
+    if (verso == 0)
+        return;
+
+    bn::fixed x_avanti = chr_x + bn::fixed(8 * verso);
+    bn::fixed y_sotto = chr_y + box_halfdim + bn::fixed(4);
+    bool bloccato = is_solid_at(x_avanti, chr_y, g_schema) ||
+        !is_standable_at(x_avanti, y_sotto, g_schema);
+
+    if (bloccato)
+    {
+        chr_vx = 0;
+        // messo all'angolo mentre arretra: salta oltre dog
+        if (verso != dir && onGround && jump_cd == 0)
+        {
+            chr_vy = ENEMY_MEDIUM_JUMP_VY;
+            chr_vx = max_vx * dir;
+            jump_cd = 60;
+        }
+        return;
+    }
+
+    chr_accx = bn::fixed(0.15).multiplication(verso);
+}
+
+// fase: 0 = dormiente, 1 = balzo, 2 = recupero (jump_cd è il timer)
+void enemy::move_ambush()
+{
+    chr_accx = 0;
+
+    switch (fase)
+    {
+    case 0:
+        chr_vx = 0;
+        if (dist_to_dog() < AMBUSH_RANGE_X && disty_to_dog() < AMBUSH_RANGE_Y &&
+            !g_dog->invulnerability && onGround)
+        {
+            face_dog();
+            max_vx = AMBUSH_LUNGE_VX;
+            chr_vy = ENEMY_MEDIUM_JUMP_VY;
+            chr_vx = AMBUSH_LUNGE_VX * dir;
+            jump_cd = 0;
+            fase = 1;
+        }
+        break;
+
+    case 1:
+        // il frame di stacco ha ancora onGround a true: aspetta qualche tick prima di controllare l'atterraggio
+        if (++jump_cd > 5 && onGround)
+        {
+            max_vx = bn::fixed(1.0);
+            jump_cd = AMBUSH_RECOVERY;
+            fase = 2;
+        }
+        break;
+
+    default:
+        chr_vx = 0;
+        if (--jump_cd == 0)
+            fase = 0;
+        break;
+    }
+}
+
+void enemy::move_flyer()
+{
+    flyer_fase += 4;
+    if (flyer_fase >= 360)
+        flyer_fase -= 360;
+
+    // oscilla in orizzontale attorno al punto di partenza
+    if ((dir == DIR_RIGHT && chr_x >= bn::fixed(flyer_home_x) + FLYER_RANGE) ||
+        (dir == DIR_LEFT && chr_x <= bn::fixed(flyer_home_x) - FLYER_RANGE))
+        dir = -dir;
+    chr_accx = bn::fixed(0.1).multiplication(dir);
+
+    // in verticale: onda sinusoidale, oppure picchiata se dog è sotto
+    bn::fixed target_y = bn::fixed(flyer_home_y) + bn::degrees_lut_sin_safe(bn::fixed(flyer_fase)).multiplication(FLYER_AMP);
+    if (dist_to_dog() < FLYER_SWOOP_RANGE && g_dog->chr_y > chr_y)
+    {
+        bn::fixed limite = bn::fixed(flyer_home_x) + FLYER_SWOOP_MAX_DROP;
+        target_y = g_dog->chr_y < limite ? g_dog->chr_y : limite;
+    }
+
+    chr_y += (target_y - chr_y).multiplication(bn::fixed(0.05));
+    chr_vy = ZERO;
+}
+
+// fase: 0 = pattuglia, 1 = avviso, 2 = scatto, 3 = recupero (timer = durata)
+void enemy::move_dasher()
+{
+    switch (fase)
+    {
+    case 0:
+    {
+        move_patrol();
+
+        bn::fixed dx = g_dog->chr_x - chr_x;
+        bool davanti = dx * dir > 0;
+        if (onGround && davanti && dog_in_sight() && disty_to_dog() < DASHER_ALIGN_Y)
+        {
+            fase = 1;
+            jump_cd = DASHER_AVVISO;
+            chr_accx = 0;
+            chr_vx = 0;
+        }
+        break;
+    }
+    case 1:
+        chr_accx = 0;
+        chr_vx = 0;
+        if (jump_cd > 0)
+            jump_cd--;
+        if (jump_cd == 0)
+        {
+            fase = 2;
+            jump_cd = DASHER_SCATTO_MAX;
+            max_vx = DASHER_SPEED;   // altrimenti update_physics() taglia la velocità a 1.0
+        }
+        break;
+
+    case 2:
+    {
+        chr_accx = 0;
+        chr_vx = DASHER_SPEED * dir;
+
+        bn::fixed x_avanti = chr_x + bn::fixed(8 * dir);
+        bn::fixed y_sotto = chr_y + box_halfdim + bn::fixed(4);
+
+        if (jump_cd > 0)
+            jump_cd--;
+        bool fermati = muro_lato == dir ||
+            is_solid_at(x_avanti, chr_y, g_schema) ||
+            !is_standable_at(x_avanti, y_sotto, g_schema) ||
+            jump_cd == 0;
+
+        if (fermati)
+        {
+            max_vx = bn::fixed(1.0);
+            chr_vx = 0;
+            fase = 3;
+            jump_cd = DASHER_RECUPERO;
+        }
+        break;
+    }
+    default:
+        chr_accx = 0;
+        if (jump_cd > 0) {
+            jump_cd--;
+            if (jump_cd == 0)
+                fase = 0;
+        }
+        break;
+    }
+}
+
+void enemy::move_bouncer()
+{
+    chr_accx = 0;
+
+    if (onGround)
+    {
+        // a ogni rimbalzo guarda dog, se lo vede
+        if (dog_in_sight())
+            face_dog();
+        chr_vy = ENEMY_BIG_JUMP_VY;
+        onGround = false;
+    }
+
+    if (muro_lato == dir)
+        dir = -dir;
+
+    chr_vx = BOUNCER_VX * dir;
+}
+
+// fase: 0 = visibile, 1 = nascosto (timer = durata)
+// Da nascosto invulnerability resta a 2: update_graphics() lo rende invisibile (2 % 2 == 0)
+// e dog, bau e cassa ignorano i nemici con invulnerability > 0.
+void enemy::move_blinker()
+{
+    chr_accx = 0;
+
+    if (fase == 0)
+    {
+        if (jump_cd > 0)
+            jump_cd--;
+        if (dog_in_sight())
+            face_dog();
+
+        if (jump_cd == 0 && dog_in_sight() && onGround)
+        {
+            fase = 1;
+            jump_cd = BLINK_HIDE;
+            chr_vx = 0;
+        }
+        return;
+    }
+
+    // nascosto
+    invulnerability = 2;
+    chr_vx = 0;
+    if (attack_cd < 2)
+        attack_cd = 2;   // non deve sparare da invisibile
+
+    if (jump_cd > 0) {
+        jump_cd--;
+        if (jump_cd > 0)
+            return;
+    }
+
+    // riappare vicino a dog, da un lato a caso (o dall'altro se il primo è un muro)
+    const collision_map_info& mappa = get_collision_map(g_schema);
+    int lato = g_rng.get_int(2) ? 1 : -1;
+    for (int tentativo = 0; tentativo < 2; ++tentativo)
+    {
+        bn::fixed x = g_dog->chr_x + bn::fixed(lato * BLINK_DIST);
+        if (x > 16 && x < mappa.map_w - 16 && !is_solid_at(x, g_dog->chr_y, g_schema))
+        {
+            chr_x = x;
+            chr_y = g_dog->chr_y;
+            chr_vy = ZERO;
+            break;
+        }
+        lato = -lato;
+    }
+
+    invulnerability = 0;
+    face_dog();
+    attack_cd = 20;      // spara poco dopo essere riapparso
+    fase = 0;
+    jump_cd = BLINK_COOLDOWN;
+}
+
+// fase: 0 = dorme, 1 = sveglio (timer = frame passati con dog lontano)
+void enemy::move_sleeper()
+{
+    if (fase == 0)
+    {
+        chr_accx = 0;
+        chr_vx = 0;
+        if (attack_cd < 2)
+            attack_cd = 2;   // addormentato non spara
+
+        if (dist_to_dog() < SLEEP_WAKE_RANGE && disty_to_dog() < SLEEP_WAKE_RANGE)
+        {
+            fase = 1;
+            jump_cd = 0;
+            face_dog();
+            chr_vy = ENEMY_SMALL_JUMP_VY;   // saltello di sorpresa
+            onGround = false;
+        }
+        return;
+    }
+
+    face_dog();
+
+    if (dist_to_dog() > SLEEP_LOSE_RANGE)
+    {
+        if (++jump_cd > SLEEP_LOSE_TICKS)
+        {
+            fase = 0;
+            jump_cd = 0;
+            chr_accx = 0;
+            return;
+        }
+    }
+    else
+        jump_cd = 0;
+
+    if (dist_to_dog() < ENEMY_CHASE_RANGE)
+    {
+        chr_accx = 0;
+        return;
+    }
+
+    walk_towards(dir, bn::fixed(0.15));
+    if (muro_lato == dir && onGround)
+        chr_vy = BIG_JUMP_VY;
+}
+
 void enemy::update_attack()
 {
     if (attack_cd > 0) { attack_cd--; return; }
@@ -338,7 +702,7 @@ void enemy::update_attack()
     else {
         fire(pick_projectile());
     }
-        attack_cd = (tipo == MOVE_TURRET) ? enemy_config::TURRET_FIRE_PERIOD : ENEMY_ATTACK_PERIOD;
+    attack_cd = (tipo == MOVE_TURRET) ? enemy_config::TURRET_FIRE_PERIOD : ENEMY_ATTACK_PERIOD;
 }
 
 void enemy::takeDamage(int damage) {
@@ -353,7 +717,7 @@ void enemy::takeDamage(int damage) {
 void enemy::beHitByBark(int _dir, bn::fixed power)
 {
 
-        if (tipo == MOVE_TURRET)
+    if (tipo == MOVE_TURRET)
     {
         takeDamage((BAU_DAMAGE + power.multiplication(BAU_DAMAGE)).integer());
         invulnerability = 30;   // senza, un bau carico la colpirebbe a ogni frame
@@ -376,7 +740,7 @@ void enemy::beHitByBark(int _dir, bn::fixed power)
 void enemy::beHitByDog()
 {
     if (tipo == MOVE_TURRET) return;   // il contatto non la sposta né la danneggia (dog subisce comunque danno)
-    
+
     // questo è il contatto fisico con il cane, non un colpo di arma: il nemico viene respinto e stordito
     chr_vy = ENEMY_MEDIUM_JUMP_VY;
     chr_vx = g_dog->chr_vx > 0 ? SMALL_VX_R : SMALL_VX_L;
@@ -449,7 +813,7 @@ void enemy::throw_fireball()
         enemy_config::FIREBALL_SPEED);
 }
 
-void enemy::throw_bullet(){
+void enemy::throw_bullet() {
     bn::sound_items::fire_lighting.play();
     throw_aimed_projectile(BOMB_BULLET, enemy_config::BULLET_TILE_INDEX,
         /*ignoreGravity=*/true, /*ignoreWalls=*/true,
@@ -491,8 +855,8 @@ void enemy::melee()
 
 void enemy::beHitByShockwave(int _dir)
 {
-     if (tipo == MOVE_TURRET) { takeDamage(5); invulnerability = ONDA_URTO_STUN_TICKS; return; }
-    
+    if (tipo == MOVE_TURRET) { takeDamage(5); invulnerability = ONDA_URTO_STUN_TICKS; return; }
+
     chr_vy = ENEMY_MEDIUM_JUMP_VY;                          // saltello
     chr_vx = SMALL_VX_R.multiplication(bn::fixed(_dir));    // lontano dal cane
     chr_accx = bn::fixed(0);
@@ -520,14 +884,7 @@ void enemy::die(int _dir)
         chr_x - HALF_SCREEN_W, chr_y - HALF_SCREEN_H, BOMB_EXPLOSION_FIRST_TILE);
     sprite->set_bg_priority(1);
     sprite->set_camera(g_camera);
-    actionDeath = bn::create_sprite_animate_action_once(
-        *sprite, BOMB_EXPLOSION_FRAME_TICKS, bn::sprite_items::diecloud.tiles_item(),
-        BOMB_EXPLOSION_FIRST_TILE + 0, BOMB_EXPLOSION_FIRST_TILE + 1,
-        BOMB_EXPLOSION_FIRST_TILE + 2, BOMB_EXPLOSION_FIRST_TILE + 3,
-        BOMB_EXPLOSION_FIRST_TILE + 4, BOMB_EXPLOSION_FIRST_TILE + 5,
-        BOMB_EXPLOSION_FIRST_TILE + 6, BOMB_EXPLOSION_FIRST_TILE + 7,
-        BOMB_EXPLOSION_FIRST_TILE + 8);
-    actionDeath->reset();
+    ticks2action = 0;   // conta i frame dell'esplosione
 
     if (g_rng.get_int(100) < ENEMY_DROP_CHANCE)
         spawn_drop(chr_x, chr_y - 8);
@@ -535,14 +892,19 @@ void enemy::die(int _dir)
 
 void enemy::update_death()
 {
-    if (!actionDeath->done())
-        actionDeath->update();
+    static constexpr int DEATH_FRAMES = 9;
 
-    if (actionDeath->done())
+    int frame = ticks2action / BOMB_EXPLOSION_FRAME_TICKS;
+    if (frame >= DEATH_FRAMES)
     {
         distrutto = true;
         sprite->set_visible(false);
+        return;
     }
+
+    if (ticks2action % BOMB_EXPLOSION_FRAME_TICKS == 0)   // cambia tile solo quando serve
+        sprite->set_tiles(bn::sprite_items::diecloud.tiles_item(), BOMB_EXPLOSION_FIRST_TILE + frame);
+    ticks2action++;
 }
 
 
@@ -621,7 +983,7 @@ void enemy::fire(int32_t type)
 void enemy::beHitByCassa(int damage)
 {
     if (tipo == MOVE_TURRET) { takeDamage(damage); return; }
-    
+
     // colpo in testa: il nemico si ferma stordito sul posto, senza essere respinto
     chr_vx = ZERO;
     chr_accx = ZERO;
@@ -630,3 +992,4 @@ void enemy::beHitByCassa(int damage)
     ticks2action = 60;
     takeDamage(damage);
 }
+
