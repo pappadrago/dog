@@ -31,7 +31,8 @@ enum enemy_tipo : uint8_t
     MOVE_DASHER,        // pattuglia, avvisa e scatta in linea retta
     MOVE_BOUNCER,       // rimbalza di continuo
     MOVE_BLINKER,       // scompare e ricompare vicino a dog
-    MOVE_SLEEPER        // dorme finché dog non è vicino    
+    MOVE_SLEEPER,        // dorme finché dog non è vicino    
+    MOVE_RAT            // pattuglia veloce, insegue dog se è alla sua altezza, solo danno da contatto
 };
 
 // ---------- ATTRIBUTO = bitmask attacco/difese ----------
@@ -109,7 +110,7 @@ public:
     uint16_t attack_cd = 0;
     int16_t vita_residua_ticks = -1;   // era int: il massimo è 600
     const enemy_def* def_origine = nullptr;   // != nullptr: nemico di tabella, rinasce dopo l'eliminazione
-
+int contact_damage = 1;   // danno a dog per contatto fisico
 
     __extension__ union
     {
@@ -172,6 +173,7 @@ private:
     void move_bouncer();
     void move_blinker();
     void move_sleeper();
+    void move_rat();
     // helper
     bool  dog_in_sight() const;
     bool  dog_is_looking_at_me() const;
@@ -210,4 +212,12 @@ namespace enemy_config {
     constexpr int TURRET_TILE_B = 21;
     constexpr int TURRET_TILE_C = 22;
     constexpr int TURRET_TILE_D = 23;
+
+        // --- RAT ---
+    constexpr int       RAT_TILE_A          = 30;           // 3 frame consecutivi: RAT_TILE_A .. RAT_TILE_A+2
+    constexpr bn::fixed RAT_MAX_VX          = bn::fixed(2.0);
+    constexpr bn::fixed RAT_ACCEL           = bn::fixed(0.4);
+    constexpr bn::fixed RAT_CHASE_DY        = bn::fixed(24);  // insegue solo se dog è circa alla sua altezza
+    constexpr int       RAT_LIFE            = 20;
+    constexpr int       RAT_CONTACT_DAMAGE  = 2;
 }

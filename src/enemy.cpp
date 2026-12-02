@@ -81,14 +81,11 @@ enemy::enemy(const enemy_def& def)
 
     switch (tipo)
     {
+    case enemy_tipo::MOVE_RAT:
     case enemy_tipo::MOVE_CHASE:
-        break;
     case enemy_tipo::MOVE_CHASE_SHY:
-        break;
     case enemy_tipo::MOVE_PATROL:
-        break;
     case enemy_tipo::MOVE_STATIC:
-        break;
     case enemy_tipo::MOVE_STATIC_JUMP:
         break;
     case enemy_tipo::MOVE_GHOST:
@@ -118,7 +115,18 @@ enemy::enemy(const enemy_def& def)
             enemy_config::TURRET_TILE_A, enemy_config::TURRET_TILE_B,
             enemy_config::TURRET_TILE_C, enemy_config::TURRET_TILE_D);
     }
+    else if (tipo == enemy_tipo::MOVE_RAT)
+    {
+        actionStand = bn::create_sprite_animate_action_forever(
+            *sprite, 6, spr_itm.tiles_item(),
+            34,35
+        );
+        actionWalk = bn::create_sprite_animate_action_forever(
+            *sprite, 2, spr_itm.tiles_item(),
+            30, 31,32,33,34,35);
+    }
     else
+
     {
         actionStand = bn::create_sprite_animate_action_forever(
             *sprite, 6, spr_itm.tiles_item(), N + 1, N + 1);
@@ -136,6 +144,13 @@ enemy::enemy(const enemy_def& def)
         box_dim = bn::fixed(16);       // mezza altezza: chr_y è il centro dello sprite
         box_halfdim = bn::fixed(12);
         attack_cd = def.delay;         // ritardo del primo colpo
+    }
+    if (tipo == enemy_tipo::MOVE_RAT)
+    {
+        box_halfdim = bn::fixed(6);   // più largo che alto
+        max_vx = enemy_config::RAT_MAX_VX;
+        life = enemy_config::RAT_LIFE;
+        contact_damage = enemy_config::RAT_CONTACT_DAMAGE;
     }
 }
 
@@ -249,6 +264,7 @@ void enemy::update_movement()
     case MOVE_BOUNCER:      move_bouncer();     break;
     case MOVE_BLINKER:      move_blinker();     break;
     case MOVE_SLEEPER:      move_sleeper();     break;
+    case MOVE_RAT:          move_rat();         break;
     default: break;
     }
 }
@@ -993,3 +1009,35 @@ void enemy::beHitByCassa(int damage)
     takeDamage(damage);
 }
 
+void enemy::move_rat()
+{
+    const collision_map_info& mappa = get_collision_map(g_schema);
+
+    // Insegue dog solo se lo vede ed è circa alla sua altezza; altrimenti pattuglia.
+    // Sotto i 6 px di distanza non cambia direzione, per evitare il jitter quando gli passa sopra.
+    bool insegue = dog_in_sight() && disty_to_dog() < enemy_config::RAT_CHASE_DY
+                   && !g_dog->invulnerability;
+    int d = dir;
+    if (insegue && dist_to_dog() > 6)
+        d = (g_dog->chr_x > chr_x) ? DIR_RIGHT : DIR_LEFT;
+
+    bn::fixed x_avanti = chr_x + bn::fixed(10 * d);
+    bn::fixed y_sotto  = chr_y + box_dim + 2;
+
+    bool muro_o_bordo = (x_avanti <= 0) || (x_avanti >= bn::fixed(mappa.map_w))
+                        || is_solid_at(x_avanti, chr_y, g_schema);
+    bool gradino = onGround && !is_standable_at(x_avanti, y_sotto, g_schema);
+
+    if (muro_o_bordo || gradino)
+    {
+        if (insegue)             // non si butta nel vuoto e non sbatte: si ferma e aspetta
+        {
+            dir = d;
+            chr_accx = 0;
+            return;
+        }
+        d = -d;                  // in pattuglia: inverte
+    }
+
+    walk_towards(d, enemy_config::RAT_ACCEL);
+}

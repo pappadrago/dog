@@ -6,6 +6,7 @@
 #include "schemi.h"
 #include "bn_sprite_items_zombie.h"
 #include "bn_sprite_items_skeleton.h"
+#include "bn_sprite_items_demon.h"
 #include "bn_sprite_items_bat.h"
 #include "bn_sprite_items_weapons.h"
 #include "bn_random.h"
@@ -21,7 +22,7 @@ namespace
     enum : int { CH_PATTUGLIA, CH_AVVISO, CH_CARICA, CH_STORDITO };
     enum : int { SR_PATTUGLIA, SR_EVOCA };
     enum : int { SL_ATTESA, SL_SALTO, SL_RECUPERO };
-    enum : int { TP_VISIBILE, TP_NASCOSTO, TP_RAFFICA };
+        enum : int { TP_VISIBILE, TP_NASCOSTO, TP_RAFFICA, TP_COMPARE, TP_SCOMPARE };
     enum : int { GU_GUARDIA, GU_ATTACCO };
     enum : int { SP_FERMO, SP_SPOSTA };
 }
@@ -64,7 +65,21 @@ boss::boss(bn::fixed x, bn::fixed y, int num_colpi, boss_tipo _tipo, bn::fixed _
                 *sprite, 8, bn::sprite_items::skeleton.tiles_item(), 12, 13, 14, 15, 16, 17);
             melee_damage = 20;
         }
+    }
+    else if (tipo == boss_tipo::TELEPORTER || tipo == boss_tipo::STREGONE) {
+        sprite = bn::sprite_items::demon.create_sprite(x - HALF_SCREEN_W, y - HALF_SCREEN_H, 0);
+        actionStand = bn::create_sprite_animate_action_forever(
+            *sprite, 10, bn::sprite_items::demon.tiles_item(), 0, 1, 2, 3);
 
+        actionWalk = bn::create_sprite_animate_action_forever(
+            *sprite, 5, bn::sprite_items::demon.tiles_item(), 4, 5, 6, 7);
+
+        if (attributo & enemy_attr::ATTR_MELEE)
+        {
+            actionMelee = bn::create_sprite_animate_action_forever(
+                *sprite, 8, bn::sprite_items::demon.tiles_item(), 8, 9, 10, 11, 12);
+            melee_damage = 20;
+        }
     }
     else {
         sprite = bn::sprite_items::zombie.create_sprite(x - HALF_SCREEN_W, y - HALF_SCREEN_H, 0);
@@ -717,7 +732,8 @@ bool boss::subisci_colpo(int danno)
 {
 
     // invulnerabile mentre è nascosto o in guardia
-    if (tipo == boss_tipo::TELEPORTER && stato == TP_NASCOSTO)
+    if (tipo == boss_tipo::TELEPORTER &&
+        (stato == TP_NASCOSTO || stato == TP_COMPARE || stato == TP_SCOMPARE))
         return false;
     if (tipo == boss_tipo::GUARDIANO && stato == GU_GUARDIA)
     {
@@ -837,10 +853,24 @@ void boss::contatto_cane(int danno)
 // ---------------------------------------------------------------
 void boss::update_charger()
 {
-    static constexpr bn::fixed CHARGE_SPEED = bn::fixed(3.5);
-    static constexpr int AVVISO_TICKS = 45;
+    //                                           fase 1  fase 2  fase 3
+    static constexpr bn::fixed CHARGE_SPEED[3] = { bn::fixed(3.5), bn::fixed(4.0), bn::fixed(4.5) };
+    static constexpr bn::fixed PATTUGLIA_VX[3] = { bn::fixed(0.6), bn::fixed(0.8), bn::fixed(1.0) };
+    static constexpr int AVVISO_TICKS[3]       = { 45,     35,     25 };
+    static constexpr int STORDITO_TICKS[3]     = { 90,     75,     60 };
+    static constexpr int COOLDOWN_BASE[3]      = { 90,     70,     50 };
+    static constexpr int COOLDOWN_RAND[3]      = { 60,     40,     30 };
     static constexpr int CARICA_TICKS_MAX = 90;
-    static constexpr int STORDITO_TICKS = 90;
+
+    int fase;
+    if (entra_in_nuova_fase(fase))
+    {
+        stato = CH_PATTUGLIA;
+        ticks_prossimo_attacco = 45;
+        contatore = 0;
+        chr_vx = ZERO;
+    }
+    max_vx = PATTUGLIA_VX[fase];
 
     bn::fixed dx = g_dog->chr_x - chr_x;
     int x_offset = 0;
@@ -866,7 +896,7 @@ void boss::update_charger()
         if (ticks_prossimo_attacco <= 0 && onGround && bn::abs(dx) < SCREEN_W)
         {
             stato = CH_AVVISO;
-            stato_ticks = AVVISO_TICKS;
+            stato_ticks = AVVISO_TICKS[fase];
             chr_vx = ZERO;
         }
         anim = (onGround && chr_vx != ZERO) ? 1 : 0;
@@ -877,7 +907,6 @@ void boss::update_charger()
         chr_vx = ZERO;
         apply_gravity();
 
-        // si gira verso dog, ma negli ultimi frame la direzione resta bloccata
         if (stato_ticks > 12 && bn::abs(dx) > 8)
             dir = dx > 0 ? DIR_RIGHT : DIR_LEFT;
 
@@ -891,7 +920,7 @@ void boss::update_charger()
     }
     case CH_CARICA:
     {
-        chr_vx = CHARGE_SPEED * dir;
+        chr_vx = CHARGE_SPEED[fase] * dir;
         chr_x += chr_vx;
         apply_map();                    // se c'è un muro azzera chr_vx
         bool muro = (chr_vx == ZERO);
@@ -902,15 +931,30 @@ void boss::update_charger()
         {
             screen_shake(GROUND_POUND_SHAKE_TICKS, GROUND_POUND_SHAKE_AMP);
             bn::sound_items::bomb.play();
+            if (fase >= 1)
+                onde_radenti();         // l'impatto sul muro libera onde radenti
+
+            contatore = 0;
             stato = CH_STORDITO;
-            stato_ticks = STORDITO_TICKS;
-            chr_vy = ENEMY_SMALL_JUMP_VY;   // rimbalzo all'indietro
+            stato_ticks = STORDITO_TICKS[fase];
+            chr_vy = ENEMY_SMALL_JUMP_VY;
             onGround = false;
         }
         else if (--stato_ticks <= 0)
         {
-            stato = CH_PATTUGLIA;
-            ticks_prossimo_attacco = 90 + g_rng.get_int(60);
+            if (fase == 2 && contatore == 0)
+            {
+                // carica doppia: si ri-punta subito, con un avviso brevissimo
+                contatore = 1;
+                stato = CH_AVVISO;
+                stato_ticks = 15;
+            }
+            else
+            {
+                contatore = 0;
+                stato = CH_PATTUGLIA;
+                ticks_prossimo_attacco = COOLDOWN_BASE[fase] + g_rng.get_int(COOLDOWN_RAND[fase]);
+            }
         }
         break;
     }
@@ -922,7 +966,7 @@ void boss::update_charger()
         if (--stato_ticks <= 0)
         {
             stato = CH_PATTUGLIA;
-            ticks_prossimo_attacco = 120;
+            ticks_prossimo_attacco = COOLDOWN_BASE[fase];
         }
         break;
     }
@@ -933,7 +977,6 @@ void boss::update_charger()
 
     aggiorna_grafica(anim, x_offset);
 }
-
 // ---------------------------------------------------------------
 // STREGONE: pattuglia + evoca fulmini vicino a dog
 // ---------------------------------------------------------------
@@ -971,16 +1014,32 @@ void boss::spawn_fulmini(int quanti)
 
 void boss::update_stregone()
 {
+    //                                           fase 1  fase 2  fase 3
+    static constexpr int N_FULMINI[3]          = { 1,      2,      3 };
+    static constexpr int EVOCA_TICKS[3]        = { 45,     35,     25 };
+    static constexpr int COOLDOWN_BASE[3]      = { 120,    90,     60 };
+    static constexpr int COOLDOWN_RAND[3]      = { 40,     30,     20 };
+    static constexpr bn::fixed PATTUGLIA_VX[3] = { bn::fixed(0.5), bn::fixed(0.7), bn::fixed(0.9) };
     static constexpr bn::fixed PATROL_HALF_RANGE = 96;
-    static constexpr int EVOCA_TICKS = 45;
+    static constexpr int ECHO_TICKS = 25;
+
+    int fase;
+    if (entra_in_nuova_fase(fase))
+    {
+        stato = SR_PATTUGLIA;
+        contatore = 0;
+        ticks_prossimo_attacco = 45;
+        chr_vx = ZERO;
+    }
+    max_vx = PATTUGLIA_VX[fase];
 
     bn::fixed dx = g_dog->chr_x - chr_x;
     int anim = 0;
 
     if (stato == SR_PATTUGLIA)
     {
-        bn::fixed patrol_left = bn::fixed(patrol_origin_x) - PATROL_HALF_RANGE;
-        bn::fixed patrol_right = bn::fixed(patrol_origin_x) + PATROL_HALF_RANGE;
+        bn::fixed patrol_left = patrol_origin_x - PATROL_HALF_RANGE;
+        bn::fixed patrol_right = patrol_origin_x + PATROL_HALF_RANGE;
 
         if ((dir == DIR_RIGHT && chr_x >= patrol_right) ||
             (dir == DIR_LEFT && chr_x <= patrol_left) ||
@@ -1003,7 +1062,7 @@ void boss::update_stregone()
         if (ticks_prossimo_attacco <= 0 && onGround && bn::abs(dx) < SCREEN_W)
         {
             stato = SR_EVOCA;
-            stato_ticks = EVOCA_TICKS;
+            stato_ticks = EVOCA_TICKS[fase];
             chr_vx = ZERO;
             dir = dx > 0 ? DIR_RIGHT : DIR_LEFT;
             if (actionSummon.has_value())
@@ -1019,18 +1078,25 @@ void boss::update_stregone()
 
         if (--stato_ticks <= 0)
         {
-            // più è ferito, più fulmini e più spesso
-            int percentuale = life * 100 / START_LIFE;
-            int quanti = 1 + (percentuale < 66 ? 1 : 0) + (percentuale < 33 ? 1 : 0);
-            spawn_fulmini(quanti);
+            spawn_fulmini(N_FULMINI[fase]);
             lampo_start();
             bn::sound_items::fire_lighting.play();
 
             chr_vy = ENEMY_SMALL_JUMP_VY;   // saltello alla evocazione
             onGround = false;
 
-            ticks_prossimo_attacco = 60 + (80 * life) / START_LIFE;
-            stato = SR_PATTUGLIA;
+            if (fase == 2 && contatore == 0)
+            {
+                // eco: una seconda ondata poco dopo la prima
+                contatore = 1;
+                stato_ticks = ECHO_TICKS;
+            }
+            else
+            {
+                contatore = 0;
+                ticks_prossimo_attacco = COOLDOWN_BASE[fase] + g_rng.get_int(COOLDOWN_RAND[fase]);
+                stato = SR_PATTUGLIA;
+            }
         }
     }
 
@@ -1043,9 +1109,20 @@ void boss::update_stregone()
 // ---------------------------------------------------------------
 void boss::update_slammer()
 {
+    //                                     fase 1  fase 2  fase 3
+    static constexpr int RECUPERO_TICKS[3] = { 45,     35,     30 };
+    static constexpr int PAUSA_BASE[3]     = { 60,     45,     30 };
+    static constexpr int PAUSA_RAND[3]     = { 60,     45,     30 };
     static constexpr int SALTO_TICKS_MAX = 120;
-    static constexpr int RECUPERO_TICKS = 45;
-    static constexpr bn::fixed ONDA_SPEED = bn::fixed(2.0);
+
+    int fase;
+    if (entra_in_nuova_fase(fase))
+    {
+        stato = SL_ATTESA;
+        ticks_prossimo_attacco = 45;
+        contatore = 0;
+        chr_vx = ZERO;
+    }
 
     bn::fixed dx = g_dog->chr_x - chr_x;
     int anim = 0;
@@ -1087,22 +1164,9 @@ void boss::update_slammer()
             screen_shake(GROUND_POUND_SHAKE_TICKS, GROUND_POUND_SHAKE_AMP);
             bn::sound_items::bomb.play();
 
-            // onde radenti a destra e a sinistra: dog le schiva saltando
-            for (int d = -1; d <= 1; d += 2)
-            {
-                bomb_def def;
-                def.tipoProjec = BOMB_FIREBALL;
-                def.x = chr_x + bn::fixed(d * 10);
-                def.y = chr_y + box_dim - 6;
-                def.vx = ONDA_SPEED * d;
-                def.vy = ZERO;
-                def.ignoreGravity = true;
-                def.ignoreWalls = true;
-                def.max_bounces = 0;
-                def.tileIndex = enemy_config::FIREBALL_TILE_INDEX;
-                def.angle = ZERO;
-                spawn_bomb(def);
-            }
+            onde_radenti();
+            if (fase >= 1)
+                onde_radenti(bn::fixed(1.2));   // seconda onda più lenta: dog deve sfasare i salti
 
             // se dog è proprio sotto l'impatto, prende danno diretto
             if (g_dog->invulnerability == 0 &&
@@ -1111,8 +1175,20 @@ void boss::update_slammer()
                 g_dog->dog_damage_and_jump(10, g_dog->chr_x < chr_x);
 
             chr_vx = ZERO;
-            stato = SL_RECUPERO;
-            stato_ticks = RECUPERO_TICKS;
+
+            if (fase == 2 && contatore == 0)
+            {
+                // doppio salto: riparte quasi subito, senza recupero
+                contatore = 1;
+                stato = SL_ATTESA;
+                ticks_prossimo_attacco = 10;
+            }
+            else
+            {
+                contatore = 0;
+                stato = SL_RECUPERO;
+                stato_ticks = RECUPERO_TICKS[fase];
+            }
         }
         break;
     }
@@ -1124,7 +1200,7 @@ void boss::update_slammer()
         if (--stato_ticks <= 0)
         {
             stato = SL_ATTESA;
-            ticks_prossimo_attacco = 60 + g_rng.get_int(60);
+            ticks_prossimo_attacco = PAUSA_BASE[fase] + g_rng.get_int(PAUSA_RAND[fase]);
         }
         break;
     }
@@ -1133,15 +1209,29 @@ void boss::update_slammer()
     contatto_cane(contact_damage);
     aggiorna_grafica(anim);
 }
-
 // ---------------------------------------------------------------
 // TELEPORTER: visibile -> nascosto -> ricompare dietro dog -> raffica
 // ---------------------------------------------------------------
 void boss::update_teleporter()
 {
-    static constexpr int NASCOSTO_TICKS = 40;
+    //                                        fase 1  fase 2  fase 3
+    static constexpr int N_COLPI[3]        = { 3,      4,      5 };
+    static constexpr int NASCOSTO_TICKS[3] = { 40,     30,     20 };
+    static constexpr int APPARE_TICKS[3]   = { 30,     24,     18 };   // comparsa e scomparsa
+    static constexpr int COOLDOWN_BASE[3]  = { 100,    80,     60 };
+    static constexpr int COOLDOWN_RAND[3]  = { 60,     40,     30 };
     static constexpr int RAFFICA_INTERVALLO = 14;
-    static constexpr int RAFFICA_TICKS = 20 + 3 * RAFFICA_INTERVALLO;   // 20 di avviso + 3 colpi
+    static constexpr bn::fixed SCALA_MIN = bn::fixed(0.1);
+
+    bool scalato_prima = (stato == TP_COMPARE || stato == TP_SCOMPARE);
+
+    int fase;
+    if (entra_in_nuova_fase(fase))
+    {
+        stato = TP_VISIBILE;
+        ticks_prossimo_attacco = 45;
+        chr_vx = ZERO;
+    }
 
     bn::fixed dx = g_dog->chr_x - chr_x;
     int anim = 0;
@@ -1159,8 +1249,21 @@ void boss::update_teleporter()
             ticks_prossimo_attacco--;
         if (ticks_prossimo_attacco <= 0 && onGround)
         {
+            stato = TP_SCOMPARE;
+            stato_ticks = APPARE_TICKS[fase];
+        }
+        break;
+    }
+    case TP_SCOMPARE:
+    {
+        // lampeggia e rimpicciolisce: la grafica è gestita in fondo
+        chr_vx = ZERO;
+        apply_gravity();
+
+        if (--stato_ticks <= 0)
+        {
             stato = TP_NASCOSTO;
-            stato_ticks = NASCOSTO_TICKS;
+            stato_ticks = NASCOSTO_TICKS[fase];
         }
         break;
     }
@@ -1187,8 +1290,22 @@ void boss::update_teleporter()
                 lato = -lato;
             }
             dir = chr_x < g_dog->chr_x ? DIR_RIGHT : DIR_LEFT;
+            stato = TP_COMPARE;
+            stato_ticks = APPARE_TICKS[fase];
+        }
+        break;
+    }
+    case TP_COMPARE:
+    {
+        // lampeggia e si allarga fino alla dimensione reale: la grafica è gestita in fondo
+        chr_vx = ZERO;
+        apply_gravity();
+        dir = dx > 0 ? DIR_RIGHT : DIR_LEFT;
+
+        if (--stato_ticks <= 0)
+        {
             stato = TP_RAFFICA;
-            stato_ticks = RAFFICA_TICKS;
+            stato_ticks = 20 + N_COLPI[fase] * RAFFICA_INTERVALLO;   // 20 tick di avviso
         }
         break;
     }
@@ -1197,26 +1314,49 @@ void boss::update_teleporter()
         chr_vx = ZERO;
         apply_gravity();
         anim = 2;
-
         dir = dx > 0 ? DIR_RIGHT : DIR_LEFT;
 
-        // dopo 20 tick di avviso spara a 42, 28, 14
-        if (stato_ticks <= 3 * RAFFICA_INTERVALLO && stato_ticks % RAFFICA_INTERVALLO == 0)
+        if (stato_ticks <= N_COLPI[fase] * RAFFICA_INTERVALLO &&
+            stato_ticks % RAFFICA_INTERVALLO == 0)
             throw_baller_fireball();
 
         if (--stato_ticks <= 0)
         {
-            stato = TP_VISIBILE;
-            ticks_prossimo_attacco = 100 + g_rng.get_int(60);
+            if (fase == 2 && g_rng.get_int(2) == 0)
+            {
+                // in fase 3 spesso si teletrasporta di nuovo, sempre passando per la scomparsa
+                stato = TP_SCOMPARE;
+                stato_ticks = APPARE_TICKS[fase];
+            }
+            else
+            {
+                stato = TP_VISIBILE;
+                ticks_prossimo_attacco = COOLDOWN_BASE[fase] + g_rng.get_int(COOLDOWN_RAND[fase]);
+            }
         }
         break;
     }
     }
 
-    if (stato != TP_NASCOSTO)
+    bool scalato_ora = (stato == TP_COMPARE || stato == TP_SCOMPARE);
+
+    // nessun danno inflitto mentre è nascosto o sta comparendo/scomparendo
+    if (stato != TP_NASCOSTO && !scalato_ora)
         contatto_cane(contact_damage);
 
     aggiorna_grafica(anim);
+
+    if (scalato_ora)
+    {
+        // p: 0 = piccolo, 1 = dimensione reale (cresce in comparsa, cala in scomparsa)
+        int tot = APPARE_TICKS[fase];
+        bn::fixed p = bn::fixed(stato == TP_COMPARE ? tot - stato_ticks : stato_ticks).division(tot);
+        sprite->set_scale(SCALA_MIN + p.multiplication(bn::fixed(1) - SCALA_MIN));
+        sprite->set_visible((stato_ticks >> 1) & 1);   // lampeggia ogni 2 tick
+    }
+    else if (scalato_prima)
+        sprite->remove_affine_mat();                   // libera la matrice affine
+
     if (stato == TP_NASCOSTO)
         sprite->set_visible(false);
 }
@@ -1226,9 +1366,20 @@ void boss::update_teleporter()
 // ---------------------------------------------------------------
 void boss::update_guardiano()
 {
-    static constexpr int GUARDIA_TICKS = 120;
-    static constexpr int ATTACCO_TICKS = 180;
-    static constexpr int BOMBA_INTERVALLO = 60;
+    //                                          fase 1  fase 2  fase 3
+    static constexpr int GUARDIA_TICKS[3]     = { 120,    90,     60 };
+    static constexpr int ATTACCO_TICKS[3]     = { 180,    180,    240 };
+    static constexpr int BOMBA_INTERVALLO[3]  = { 60,     45,     30 };
+    static constexpr bn::fixed ATTACCO_VX[3]  = { bn::fixed(1.2), bn::fixed(1.4), bn::fixed(1.7) };
+
+    int fase;
+    if (entra_in_nuova_fase(fase))
+    {
+        stato = GU_GUARDIA;
+        stato_ticks = 45;
+        max_vx = bn::fixed(0.5);
+        chr_vx = ZERO;
+    }
 
     bn::fixed dx = g_dog->chr_x - chr_x;
     int anim = 0;
@@ -1244,9 +1395,17 @@ void boss::update_guardiano()
         if (--stato_ticks <= 0)
         {
             stato = GU_ATTACCO;
-            stato_ticks = ATTACCO_TICKS;
+            stato_ticks = ATTACCO_TICKS[fase];
             ticks_prossimo_attacco = 30;
-            max_vx = bn::fixed(1.2);
+            max_vx = ATTACCO_VX[fase];
+
+            if (fase == 2)
+            {
+                // in fase 3 "rompe" la guardia con un'onda d'urto
+                screen_shake(GROUND_POUND_SHAKE_TICKS, GROUND_POUND_SHAKE_AMP);
+                bn::sound_items::bomb.play();
+                onde_radenti();
+            }
         }
     }
     else
@@ -1269,12 +1428,12 @@ void boss::update_guardiano()
         if (ticks_prossimo_attacco > 0)
             ticks_prossimo_attacco--;
         if (ticks_prossimo_attacco <= 0 && throw_bomber_bomb())
-            ticks_prossimo_attacco = BOMBA_INTERVALLO;
+            ticks_prossimo_attacco = BOMBA_INTERVALLO[fase];
 
         if (--stato_ticks <= 0)
         {
             stato = GU_GUARDIA;
-            stato_ticks = GUARDIA_TICKS;
+            stato_ticks = GUARDIA_TICKS[fase];
             max_vx = bn::fixed(0.5);
             chr_vx = ZERO;
         }
@@ -1412,5 +1571,49 @@ void boss::inizializza_stato(bn::fixed x, bn::fixed y)
         salto_vx_data = 0;
         fase_boss = 0;
         break;
+    }
+}
+
+
+int boss::calcola_fase() const
+{
+    if (life * 4 < START_LIFE)
+        return 2;
+    if (life * 2 < START_LIFE)
+        return 1;
+    return 0;
+}
+
+// true nel frame in cui il boss entra in una fase nuova: scossa, lampo e suono
+bool boss::entra_in_nuova_fase(int& fase)
+{
+    fase = calcola_fase();
+    if (fase <= fase_boss)
+        return false;
+
+    fase_boss = fase;
+    screen_shake(GROUND_POUND_SHAKE_TICKS, GROUND_POUND_SHAKE_AMP);
+    lampo_start();
+    bn::sound_items::bomb.play();
+    return true;
+}
+
+// due onde radenti a destra e a sinistra: dog le schiva saltando
+void boss::onde_radenti(bn::fixed velocita)
+{
+    for (int d = -1; d <= 1; d += 2)
+    {
+        bomb_def def;
+        def.tipoProjec = BOMB_FIREBALL;
+        def.x = chr_x + bn::fixed(d * 10);
+        def.y = chr_y + box_dim - 6;
+        def.vx = velocita * d;
+        def.vy = ZERO;
+        def.ignoreGravity = true;
+        def.ignoreWalls = true;
+        def.max_bounces = 0;
+        def.tileIndex = enemy_config::FIREBALL_TILE_INDEX;
+        def.angle = ZERO;
+        spawn_bomb(def);
     }
 }

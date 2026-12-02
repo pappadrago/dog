@@ -531,7 +531,7 @@ void dog::update()
                 if (check_collision_16(*enem))
                 {
                     enem->beHitByDog();
-                    dog_damage_and_jump(1, chr_x < enem->chr_x);
+                    dog_damage_and_jump(enem->contact_damage, chr_x < enem->chr_x);
                 }
             }
         }
