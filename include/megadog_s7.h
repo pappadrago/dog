@@ -59,6 +59,9 @@ namespace megadog_s7 {
         { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_BOMB, 1864, 176, 80 },  // col 116
         { enemy_tipo::MOVE_STATIC_JUMP, enemy_attr::ATTR_BOMB, 2248, 272, 80 },  // col 140
         { enemy_tipo::MOVE_GHOST_SHY, enemy_attr::ATTR_NONE, 2536, 208, 80 },  // col 158
+        { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 432, 304, 60 },
+        { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 1024, 304, 60 },
+        { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 2848, 336, 60 },
     };
     constexpr int enemies_count = sizeof(enemies) / sizeof(enemies[0]);
     constexpr door_def doors[] = {

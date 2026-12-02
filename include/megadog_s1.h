@@ -58,7 +58,6 @@ namespace megadog_s1 {
     // piattaforme_mobili: nessuno
     constexpr enemy_def enemies[] = {
     { enemy_tipo::MOVE_FLYER, enemy_attr::ATTR_BOMB, 60, 68, 80 },  // col 22
-{ enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 520, 208, 60 },
         { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 360, 208, 80 },  // col 22
         { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 760, 208, 80 },  // col 47
         { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 1320, 416, 80 },  // col 82
@@ -69,6 +68,9 @@ namespace megadog_s1 {
         { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 2504, 208, 80 },  // col 156
         { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 2936, 208, 80 },  // col 183
         { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 1896, 216, 80 },  // platformize: nemico aggiunto
+        { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 272, 208, 60 },
+        { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 1120, 416, 60 },
+        { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 2128, 208, 60 },
 
 
         // freccia dritta

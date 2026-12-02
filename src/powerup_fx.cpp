@@ -149,7 +149,7 @@ void powerup_freeze(bn::sprite_text_generator& text_generator)
         p.set_fade_intensity(0);
 }
 
-void pause_game(bn::sprite_text_generator& text_generator,
+bool pause_game(bn::sprite_text_generator& text_generator,
                 const bn::vector<oggetto_percorso_lineare*, 8>& oggetti_percorso_lineare,
                 const bn::vector<onda*, 8>& onde)
 {
@@ -331,16 +331,60 @@ void pause_game(bn::sprite_text_generator& text_generator,
         minimap_sprites.push_back(bn::move(minimap));
     }
 
-    while (bn::keypad::start_held())
+    bn::vector<bn::sprite_ptr, 24> pause_options;
+    text_generator.set_center_alignment();
+    text_generator.generate(0, -4, "SELECT: TORNA AL MENU", pause_options);
+    text_generator.set_left_alignment();
+
+    while (bn::keypad::start_held() || bn::keypad::select_held())
         bn::core::update();
 
-    while (!bn::keypad::start_pressed())
+    bool conferma_menu = false;
+    while (true)
+    {
+        if (conferma_menu)
+        {
+            if (bn::keypad::select_pressed())
+            {
+                bn::bg_palettes::set_fade_intensity(0);
+                for (bn::sprite_palette_ptr& p : palettes)
+                    p.set_fade_intensity(0);
+                txt.clear();
+                pause_options.clear();
+                minimap_sprites.clear();
+                return true;
+            }
+            if (bn::keypad::start_pressed() || bn::keypad::b_pressed())
+            {
+                conferma_menu = false;
+                pause_options.clear();
+                text_generator.set_center_alignment();
+                text_generator.generate(0, -4, "SELECT: TORNA AL MENU", pause_options);
+                text_generator.set_left_alignment();
+            }
+        }
+        else
+        {
+            if (bn::keypad::start_pressed())
+                break;
+            if (bn::keypad::select_pressed())
+            {
+                conferma_menu = true;
+                pause_options.clear();
+                text_generator.set_center_alignment();
+                text_generator.generate(0, -4, "SELECT: CONFERMA  -  START/B: ANNULLA", pause_options);
+                text_generator.set_left_alignment();
+            }
+        }
         bn::core::update();
+    }
 
     bn::bg_palettes::set_fade_intensity(0);
     for (bn::sprite_palette_ptr& p : palettes)
         p.set_fade_intensity(0);
 
     txt.clear();
+    pause_options.clear();
     minimap_sprites.clear();
+    return false;
 }

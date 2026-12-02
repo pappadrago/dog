@@ -586,7 +586,10 @@ int main()
                 if (!start_released && !bn::keypad::start_held())
                     start_released = true;
                 else if (start_released && bn::keypad::start_pressed())
-                    pause_game(text_generator, oggetti_percorso_lineare, onde);
+                {
+                    if (pause_game(text_generator, oggetti_percorso_lineare, onde))
+                        game_over = true;
+                }
 
                 game_step();
                 if (g_powerup_pending)
@@ -596,12 +599,24 @@ int main()
                 }
                 else
                     bn::core::update();
+
+                static int cpu_log_ticks = 0;
+                if (++cpu_log_ticks >= 60)
+                {
+                    cpu_log_ticks = 0;
+                    int cpu_usage_percent =
+                        (bn::core::last_cpu_usage() * bn::fixed(100)).integer();
+                    int vblank_usage_percent =
+                        (bn::core::last_vblank_usage() * bn::fixed(100)).integer();
+                    BN_LOG("CPU usage: ", cpu_usage_percent,
+                        "% (", bn::core::last_cpu_ticks(),
+                        " ticks), VBlank usage: ", vblank_usage_percent,
+                        "% (", bn::core::last_vblank_ticks(), " ticks)");
+                }
+
                 if (g_dog->life <= 0)
                     game_over = true;
 
-                // BN_LOG("iwram statica: ", bn::memory::used_static_iwram());
-                // BN_LOG("ewram statica: ", bn::memory::used_static_ewram());
-                // BN_LOG("iwram stack:   ", bn::memory::used_stack_iwram());
             }
 
             // ------------------------------------------------------------

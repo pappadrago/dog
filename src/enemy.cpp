@@ -122,7 +122,7 @@ enemy::enemy(const enemy_def& def)
             34,35
         );
         actionWalk = bn::create_sprite_animate_action_forever(
-            *sprite, 2, spr_itm.tiles_item(),
+            *sprite, 1, spr_itm.tiles_item(),
             30, 31,32,33,34,35);
     }
     else
