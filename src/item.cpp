@@ -156,7 +156,9 @@ void item::raccogli()
     case ITEM_TIPO_CHIAVE:
         g_dog->chiavi_raccolte++;
         g_dog->segna_chiave(attributo);
-        show_nr(bn::to_string<4>(attributo & 0xFF));
+            g_dog->life += 100;
+        g_dog->life = capzero(g_dog->life, MAX_LIFE);
+        g_dog->show_str("OPEN!");
         bn::sound_items::creaky_door_short.play();
         break;
 

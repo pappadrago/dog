@@ -52,6 +52,7 @@ public:
     int16_t ticks_prossimo_attacco = 90;   // condiviso da quasi tutti i pattern
     int16_t deathTicks = 0;
     bool distrutto = false;
+    bool attivo = false;
 
     boss(bn::fixed x, bn::fixed y, int num_colpi, uint8_t attributo = enemy_attr::ATTR_NONE, bn::fixed dimensione = 32);
     boss(bn::fixed x, bn::fixed y, int num_colpi, boss_tipo tipo, bn::fixed dimensione = 32);

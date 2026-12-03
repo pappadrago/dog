@@ -538,7 +538,7 @@ void dog::update()
             }
         }
 
-        if (g_boss.has_value() && g_boss->invulnerability == 0)
+        if (g_boss.has_value() && g_boss->attivo && g_boss->invulnerability == 0)
         {
             bool hit = false;
             bool hitByMelee = false;

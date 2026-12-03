@@ -253,6 +253,15 @@ bool boss::throw_runner_bomb()
 
 void boss::update()
 {
+    if (!attivo)
+    {
+        if (bn::abs(g_dog->chr_x - chr_x) >= 240 ||
+            bn::abs(g_dog->chr_y - chr_y) >= 160)
+            return;
+
+        attivo = true;
+    }
+
     if (life <= 0)
     {
         static constexpr int DEATH_FRAMES = 90;
@@ -745,6 +754,8 @@ bool boss::dog_in_melee_range() const
 
 bool boss::subisci_colpo(int danno)
 {
+    if (!attivo)
+        return false;
 
     // invulnerabile mentre è nascosto o in guardia
     if (tipo == boss_tipo::TELEPORTER &&
