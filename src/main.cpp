@@ -283,21 +283,21 @@ int main()
             const oggetto_percorso_lineare_def* oggetti_percorso_lineare_def =
                 get_schema_oggetti_percorso_lineare(g_schema, n_oggetti_percorso_lineare);
             bn::vector<oggetto_percorso_lineare*, 8> oggetti_percorso_lineare;
-            for (int i = 0; i < n_oggetti_percorso_lineare; ++i)
+            for (int i = 0; i < n_oggetti_percorso_lineare; i += g_difficulty_hard ? 1 : 2)
                 oggetti_percorso_lineare.push_back(
                     new oggetto_percorso_lineare(oggetti_percorso_lineare_def[i]));
 
             int n_onde = 0;
             const onda_def* onde_def = get_schema_onde(g_schema, n_onde);
             bn::vector<onda*, 8> onde;
-            for (int i = 0; i < n_onde; ++i)
+            for (int i = 0; i < n_onde; i += g_difficulty_hard ? 1 : 2)
                 onde.push_back(new onda(onde_def[i]));
 
             int n_pingpong = 0;
             const pingpong_def* pingpong_defs =
                 get_schema_pingpong(g_schema, n_pingpong);
             bn::vector<pingpong*, 16> pingpong_objects;
-            for (int i = 0; i < n_pingpong; ++i)
+            for (int i = 0; i < n_pingpong; i += g_difficulty_hard ? 1 : 2)
                 pingpong_objects.push_back(new pingpong(pingpong_defs[i], i * 20));
 
 
@@ -321,7 +321,7 @@ int main()
                 int n_enemies = 0;
                 const enemy_def* edefs = get_schema_enemies(g_schema, n_enemies);
 
-                for (int i = 0; i < n_enemies; ++i) {
+                for (int i = 0; i < n_enemies; i += g_difficulty_hard ? 1 : 2) {
                     enemy* new_enemy = new enemy(edefs[i]);
                     new_enemy->def_origine = &edefs[i];
                     g_enemies->push_back(new_enemy);
@@ -362,7 +362,8 @@ int main()
             {
                 int n = 0;
                 const spike_def* sdefs = get_schema_spikes(g_schema, n);
-                for (int i = 0; i < n; i++) g_spikes->push_back(new spike(sdefs[i]));
+                for (int i = 0; i < n; i += g_difficulty_hard ? 1 : 2)
+                    g_spikes->push_back(new spike(sdefs[i]));
             }
             // Spawn oggetti
             {

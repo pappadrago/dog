@@ -103,6 +103,7 @@ constexpr int array_count(const T(&)[N]) { return N; }
 extern uint16_t g_powerup_pending;   // 0 = nessuna animazione; altrimenti l'attributo del power up raccolto
 
 extern bool g_music_on;
+extern bool g_difficulty_hard;
 
 #include "bn_regular_bg_ptr.h"
 

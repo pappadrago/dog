@@ -80,6 +80,15 @@ void dog_selection_screen(bn::sprite_text_generator& text_generator)
                 music_txt_sprites);
         };
     aggiorna_testo_musica();
+    bn::vector<bn::sprite_ptr, 32> difficulty_txt_sprites;
+    auto aggiorna_testo_difficolta = [&]()
+        {
+            difficulty_txt_sprites.clear();
+            text_generator.generate(0, 32,
+                g_difficulty_hard ? "difficolta: DIFFICILE (L/R)" : "difficolta: NORMALE (L/R)",
+                difficulty_txt_sprites);
+        };
+    aggiorna_testo_difficolta();
 
     bn::regular_bg_ptr bg0 = bn::regular_bg_items::bg_s1.create_bg(0);
     bn::regular_bg_ptr bg1 = bn::regular_bg_items::bg_s1.create_bg(1);
@@ -164,6 +173,12 @@ void dog_selection_screen(bn::sprite_text_generator& text_generator)
             else
                 bn::music::stop();
             aggiorna_testo_musica();
+        }
+
+        if (bn::keypad::l_pressed() || bn::keypad::r_pressed())
+        {
+            g_difficulty_hard = !g_difficulty_hard;
+            aggiorna_testo_difficolta();
         }
 
         int n = g_rng.get_int();

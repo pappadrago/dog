@@ -18,6 +18,7 @@
 
 uint16_t g_powerup_pending = 0;
 bool g_music_on = true;
+bool g_difficulty_hard = false;
 
 bn::random g_rng;
 bn::optional<bn::camera_ptr> g_camera;
