@@ -172,7 +172,9 @@ int main()
     //
 
     while (true) {
-        dog_selection_screen(text_generator);
+
+        game_start inizio = dog_selection_screen(text_generator);
+        g_schema = inizio.schema;
         bool start_released = !bn::keypad::start_held();
         // Costruzione oggetti di gioco in ordine di dipendenza
         g_camera.emplace(bn::camera_ptr::create(0, 0));
@@ -187,12 +189,19 @@ int main()
         g_lava.emplace();
         g_timer.emplace();
         g_dog.emplace();
+
+        g_dog.emplace();
+        for (int i = 0; i < 32; ++i)
+            g_dog->chiavi_bitmap[i] = inizio.chiavi[i];
+        g_dog->applica_powerup(inizio.powerups);
+
         if (restore_progress_after_death) {
             for (int i = 0; i < 32; ++i)
                 g_dog->chiavi_bitmap[i] = retained_keys[i];
             g_dog->applica_powerup(retained_powerups);
             restore_progress_after_death = false;
         }
+
         g_piattaforme_mobili.emplace();
         g_healthbar.emplace();
         g_trampolini.emplace();
@@ -671,6 +680,10 @@ int main()
                 break;   // bg0, bg1, foreground... vengono distrutti qui
             g_schema = used_door->dest_schema;
             arrival_door = used_door->dest_door;
+
+            if (inizio.giocatore != GIOCATORE_OSPITE)
+                salva_progresso_giocatore(inizio.giocatore, g_schema,
+                    g_dog->chiavi_bitmap, g_dog->powerups_bitmap);
             // foreground e foregroundfg vengono distrutti a fine iterazione e ricreati sopra
         }
         // --- teardown partita ---
