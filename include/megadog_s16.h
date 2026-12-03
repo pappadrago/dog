@@ -75,7 +75,7 @@ namespace megadog_s16 {
         { enemy_tipo::MOVE_MELEE, enemy_attr::ATTR_MELEE, 744, 272, 80 },  // col 46
         { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_BOMB, 552, 272, 80 },  // col 34
         { enemy_tipo::MOVE_CHASE, enemy_attr::ATTR_BASH, 2184, 272, 80 },  // col 136
-        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_LIGHTNING, 2376, 272, 80 },  // col 148
+        { enemy_tipo::MOVE_TURRET, enemy_attr::ATTR_BULLET, 2280, 272, 60 },
         { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_BOMB, 808, 128, 80 },  // col 50
         { enemy_tipo::MOVE_GHOST_SHY, enemy_attr::ATTR_NONE, 1448, 128, 80 },  // col 90
         { enemy_tipo::MOVE_MELEE, enemy_attr::ATTR_MELEE, 1768, 128, 80 },  // col 110
@@ -88,6 +88,8 @@ namespace megadog_s16 {
         { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 960, 288, 60 },
         { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 1104, 272, 60 },
         { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 2144, 272, 60 },
+        { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 1952, 272, 60 }, // col 122, appoggio riga 18
+        { enemy_tipo::MOVE_TURRET, enemy_attr::ATTR_BULLET, 1608, 128, 60 },
     };
     constexpr int enemies_count = sizeof(enemies) / sizeof(enemies[0]);
     constexpr door_def doors[] = {
@@ -132,7 +134,7 @@ namespace megadog_s16 {
     };
     constexpr int oggetti_percorso_lineare_count = sizeof(oggetti_percorso_lineare) / sizeof(oggetti_percorso_lineare[0]);
     constexpr onda_def onde[] = {
-        { 1288, 232, 4, 32, PERCORSO_LINEARE_VERTICALE, PERCORSO_SPRITE_32, 48, 30, 30, 12 },
+        { 1288, 232, 4, 40, PERCORSO_LINEARE_VERTICALE, PERCORSO_SPRITE_32, 48, 30, 30, 12 },
     };
     constexpr int onde_count = sizeof(onde) / sizeof(onde[0]);
     constexpr pingpong_def pingpong[] = {

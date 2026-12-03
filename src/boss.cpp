@@ -8,6 +8,8 @@
 #include "bn_sprite_items_skeleton.h"
 #include "bn_sprite_items_demon.h"
 #include "bn_sprite_items_bat.h"
+#include "bn_sprite_items_badbat.h"
+#include "bn_sprite_items_catboss.h"
 #include "bn_sprite_items_weapons.h"
 #include "bn_random.h"
 #include "bn_math.h"
@@ -22,7 +24,7 @@ namespace
     enum : int { CH_PATTUGLIA, CH_AVVISO, CH_CARICA, CH_STORDITO };
     enum : int { SR_PATTUGLIA, SR_EVOCA };
     enum : int { SL_ATTESA, SL_SALTO, SL_RECUPERO };
-        enum : int { TP_VISIBILE, TP_NASCOSTO, TP_RAFFICA, TP_COMPARE, TP_SCOMPARE };
+    enum : int { TP_VISIBILE, TP_NASCOSTO, TP_RAFFICA, TP_COMPARE, TP_SCOMPARE };
     enum : int { GU_GUARDIA, GU_ATTACCO };
     enum : int { SP_FERMO, SP_SPOSTA };
 }
@@ -43,13 +45,15 @@ boss::boss(bn::fixed x, bn::fixed y, int num_colpi, boss_tipo _tipo, bn::fixed _
         attributo |= enemy_attr::ATTR_SUMMON;
     if (tipo == boss_tipo::SKELETON)
         attributo |= enemy_attr::ATTR_MELEE;
+    if (tipo == boss_tipo::GATTO)
+        attributo |= enemy_attr::ATTR_MELEE;
 
     box_dim = dimensione / 2;
     box_halfdim = dimensione / 4;
     if (tipo == boss_tipo::FLYER) {
-        sprite = bn::sprite_items::bat.create_sprite(x - HALF_SCREEN_W, y - HALF_SCREEN_H, 0);
-        actionStand = actionWalk = actionMelee = actionSummon = bn::create_sprite_animate_action_forever(
-            *sprite, 6, bn::sprite_items::bat.tiles_item(), 0, 1, 2, 1);
+        sprite = bn::sprite_items::badbat.create_sprite(x - HALF_SCREEN_W, y - HALF_SCREEN_H, 0);
+        actionWalk = bn::create_sprite_animate_action_forever(
+            *sprite, 6, bn::sprite_items::badbat.tiles_item(), 0, 1, 2, 3, 4, 5, 6, 7, 8);
     }
     else if (tipo == boss_tipo::SKELETON) {
         sprite = bn::sprite_items::skeleton.create_sprite(x - HALF_SCREEN_W, y - HALF_SCREEN_H, 0);
@@ -63,6 +67,21 @@ boss::boss(bn::fixed x, bn::fixed y, int num_colpi, boss_tipo _tipo, bn::fixed _
         {
             actionMelee = bn::create_sprite_animate_action_forever(
                 *sprite, 8, bn::sprite_items::skeleton.tiles_item(), 12, 13, 14, 15, 16, 17);
+            melee_damage = 20;
+        }
+    }
+    else if (tipo == boss_tipo::GATTO) {
+        sprite = bn::sprite_items::catboss.create_sprite(x - HALF_SCREEN_W, y - HALF_SCREEN_H, 0);
+        actionStand = bn::create_sprite_animate_action_forever(
+            *sprite, 10, bn::sprite_items::catboss.tiles_item(), 0, 1, 2);
+
+        actionWalk = bn::create_sprite_animate_action_forever(
+            *sprite, 5, bn::sprite_items::catboss.tiles_item(), 3, 4, 5);
+
+        if (attributo & enemy_attr::ATTR_MELEE)
+        {
+            actionMelee = bn::create_sprite_animate_action_forever(
+                *sprite, 8, bn::sprite_items::catboss.tiles_item(), 6, 7, 8, 9);
             melee_damage = 20;
         }
     }
@@ -277,6 +296,7 @@ void boss::update()
         break;
     case boss_tipo::SUMMONER:
     case boss_tipo::SKELETON:
+    case boss_tipo::GATTO:
         update_summoner();
         break;
     case boss_tipo::FLYER:
@@ -422,7 +442,11 @@ void boss::update_summoner()
 
     sprite->set_x(chr_x - HALF_SCREEN_W);
     sprite->set_y(chr_y - HALF_SCREEN_H);
-    sprite->set_horizontal_flip(dir == DIR_RIGHT);
+    sprite->set_horizontal_flip(
+        tipo == boss_tipo::GATTO ?
+        (dir == DIR_LEFT) :
+        (dir == DIR_RIGHT)
+    );
 
     if (currentAction == ACTION_ATTACK && actionMelee.has_value())
     {
@@ -609,12 +633,19 @@ bool boss::throw_baller_fireball()
 
 void boss::update_flyer()
 {
+    static constexpr bn::fixed MAX_SPEED = bn::fixed(1.5);
+    static constexpr bn::fixed ACCEL = bn::fixed(0.04);   // più basso = più "fluttuante"
+    static constexpr bn::fixed SLOW_RADIUS = 48;                // entro questa distanza rallenta
+    static constexpr bn::fixed FIRE_TOLERANCE = 8;
+    static constexpr int       FIREBALL_TIMEOUT = 120;              // spara comunque dopo 2 s di inseguimento
+
     if (flyer_ticks_to_bomb > 0)
         flyer_ticks_to_bomb--;
     if (flyer_ticks_to_bomb <= 0 && throw_flyer_bomb())
         flyer_ticks_to_bomb = 120;
 
-    if (flyer_ticks_to_fireball > 0)
+    // continua a scendere sotto zero mentre la fireball è in attesa (serve per il timeout)
+    if (flyer_ticks_to_fireball > -FIREBALL_TIMEOUT)
         flyer_ticks_to_fireball--;
     if (flyer_ticks_to_fireball <= 0)
         flyer_fireball_pending = true;
@@ -627,57 +658,41 @@ void boss::update_flyer()
         target_x = bn::fixed(map.map_w - 16);
 
     bn::fixed target_y = flyer_fireball_pending ? g_dog->chr_y : g_dog->chr_y - 60;
+    if (target_y < 16)
+        target_y = 16;
 
-    if (!flyer_moving)
-    {
-        if (flyer_move_delay > 0)
-            flyer_move_delay--;
-        if (flyer_move_delay == 0)
-        {
-            flyer_start_x = chr_x.integer();
-            flyer_start_y = chr_y.integer();
-            flyer_target_x = target_x.integer();
-            flyer_target_y = target_y.integer();
-            flyer_move_ticks = 0;
-            flyer_moving = true;
-        }
-    }
+    // velocità desiderata proporzionale alla distanza (rallenta in arrivo), con tetto
+    bn::fixed dx = target_x - chr_x;
+    bn::fixed dy = target_y - chr_y;
+    const bn::fixed k = MAX_SPEED / SLOW_RADIUS;
+    bn::fixed want_vx = cap(dx.multiplication(k), MAX_SPEED);
+    bn::fixed want_vy = cap(dy.multiplication(k), MAX_SPEED);
 
-    if (flyer_moving)
-    {
-        static constexpr int MOVE_FRAMES = 90;
-
-        if (flyer_move_ticks < MOVE_FRAMES)
-            flyer_move_ticks++;
-
-        bn::fixed progress = bn::fixed(flyer_move_ticks).division(MOVE_FRAMES);
-        bn::fixed eased = progress.multiplication(progress).multiplication(
-            bn::fixed(3) - bn::fixed(2).multiplication(progress));
-        bn::fixed dx = bn::fixed(flyer_target_x - flyer_start_x);
-        bn::fixed dy = bn::fixed(flyer_target_y - flyer_start_y);
-        chr_x = bn::fixed(flyer_start_x) + dx.multiplication(eased);
-        chr_y = bn::fixed(flyer_start_y) + dy.multiplication(eased);
-
-        if (flyer_move_ticks == MOVE_FRAMES)
-        {
-            flyer_moving = false;
-            flyer_move_delay = 30;
-        }
-    }
+    // la velocità reale insegue quella desiderata con accelerazione limitata
+    chr_vx += cap(want_vx - chr_vx, ACCEL);
+    chr_vy += cap(want_vy - chr_vy, ACCEL);
+    chr_x += chr_vx;
+    chr_y += chr_vy;
 
     if (flyer_fireball_pending &&
-        bn::abs(target_x - chr_x) <= 2 &&
-        bn::abs(target_y - chr_y) <= 2 &&
+        ((bn::abs(dx) <= FIRE_TOLERANCE && bn::abs(dy) <= FIRE_TOLERANCE) ||
+            flyer_ticks_to_fireball <= -FIREBALL_TIMEOUT) &&
         throw_flyer_fireball())
     {
         flyer_fireball_pending = false;
         flyer_ticks_to_fireball = 420;
     }
 
-    dir = g_dog->chr_x > chr_x ? DIR_RIGHT : DIR_LEFT;
+    // isteresi sul flip: niente sfarfallio quando il cane gli passa sotto
+    if (bn::abs(g_dog->chr_x - chr_x) > 8)
+        dir = g_dog->chr_x > chr_x ? DIR_RIGHT : DIR_LEFT;
+
+    // leggero ondeggiamento solo visivo (la hitbox non cambia)
+    //bn::fixed bob = bn::degrees_lut_sin_safe( bn::fixed_t((g_ostacoli_ticks * 4) % 360) ).multiplication(2);
+
     sprite->set_x(chr_x - HALF_SCREEN_W);
     sprite->set_y(chr_y - HALF_SCREEN_H);
-    sprite->set_horizontal_flip(dir == DIR_LEFT);
+    sprite->set_horizontal_flip(dir == DIR_RIGHT);
     actionWalk->update();
 
     if (invulnerability > 0)
@@ -856,10 +871,10 @@ void boss::update_charger()
     //                                           fase 1  fase 2  fase 3
     static constexpr bn::fixed CHARGE_SPEED[3] = { bn::fixed(3.5), bn::fixed(4.0), bn::fixed(4.5) };
     static constexpr bn::fixed PATTUGLIA_VX[3] = { bn::fixed(0.6), bn::fixed(0.8), bn::fixed(1.0) };
-    static constexpr int AVVISO_TICKS[3]       = { 45,     35,     25 };
-    static constexpr int STORDITO_TICKS[3]     = { 90,     75,     60 };
-    static constexpr int COOLDOWN_BASE[3]      = { 90,     70,     50 };
-    static constexpr int COOLDOWN_RAND[3]      = { 60,     40,     30 };
+    static constexpr int AVVISO_TICKS[3] = { 45,     35,     25 };
+    static constexpr int STORDITO_TICKS[3] = { 90,     75,     60 };
+    static constexpr int COOLDOWN_BASE[3] = { 90,     70,     50 };
+    static constexpr int COOLDOWN_RAND[3] = { 60,     40,     30 };
     static constexpr int CARICA_TICKS_MAX = 90;
 
     int fase;
@@ -1015,10 +1030,10 @@ void boss::spawn_fulmini(int quanti)
 void boss::update_stregone()
 {
     //                                           fase 1  fase 2  fase 3
-    static constexpr int N_FULMINI[3]          = { 1,      2,      3 };
-    static constexpr int EVOCA_TICKS[3]        = { 45,     35,     25 };
-    static constexpr int COOLDOWN_BASE[3]      = { 120,    90,     60 };
-    static constexpr int COOLDOWN_RAND[3]      = { 40,     30,     20 };
+    static constexpr int N_FULMINI[3] = { 1,      2,      3 };
+    static constexpr int EVOCA_TICKS[3] = { 45,     35,     25 };
+    static constexpr int COOLDOWN_BASE[3] = { 120,    90,     60 };
+    static constexpr int COOLDOWN_RAND[3] = { 40,     30,     20 };
     static constexpr bn::fixed PATTUGLIA_VX[3] = { bn::fixed(0.5), bn::fixed(0.7), bn::fixed(0.9) };
     static constexpr bn::fixed PATROL_HALF_RANGE = 96;
     static constexpr int ECHO_TICKS = 25;
@@ -1111,8 +1126,8 @@ void boss::update_slammer()
 {
     //                                     fase 1  fase 2  fase 3
     static constexpr int RECUPERO_TICKS[3] = { 45,     35,     30 };
-    static constexpr int PAUSA_BASE[3]     = { 60,     45,     30 };
-    static constexpr int PAUSA_RAND[3]     = { 60,     45,     30 };
+    static constexpr int PAUSA_BASE[3] = { 60,     45,     30 };
+    static constexpr int PAUSA_RAND[3] = { 60,     45,     30 };
     static constexpr int SALTO_TICKS_MAX = 120;
 
     int fase;
@@ -1215,11 +1230,11 @@ void boss::update_slammer()
 void boss::update_teleporter()
 {
     //                                        fase 1  fase 2  fase 3
-    static constexpr int N_COLPI[3]        = { 3,      4,      5 };
+    static constexpr int N_COLPI[3] = { 3,      4,      5 };
     static constexpr int NASCOSTO_TICKS[3] = { 40,     30,     20 };
-    static constexpr int APPARE_TICKS[3]   = { 30,     24,     18 };   // comparsa e scomparsa
-    static constexpr int COOLDOWN_BASE[3]  = { 100,    80,     60 };
-    static constexpr int COOLDOWN_RAND[3]  = { 60,     40,     30 };
+    static constexpr int APPARE_TICKS[3] = { 30,     24,     18 };   // comparsa e scomparsa
+    static constexpr int COOLDOWN_BASE[3] = { 100,    80,     60 };
+    static constexpr int COOLDOWN_RAND[3] = { 60,     40,     30 };
     static constexpr int RAFFICA_INTERVALLO = 14;
     static constexpr bn::fixed SCALA_MIN = bn::fixed(0.1);
 
@@ -1367,10 +1382,10 @@ void boss::update_teleporter()
 void boss::update_guardiano()
 {
     //                                          fase 1  fase 2  fase 3
-    static constexpr int GUARDIA_TICKS[3]     = { 120,    90,     60 };
-    static constexpr int ATTACCO_TICKS[3]     = { 180,    180,    240 };
-    static constexpr int BOMBA_INTERVALLO[3]  = { 60,     45,     30 };
-    static constexpr bn::fixed ATTACCO_VX[3]  = { bn::fixed(1.2), bn::fixed(1.4), bn::fixed(1.7) };
+    static constexpr int GUARDIA_TICKS[3] = { 120,    90,     60 };
+    static constexpr int ATTACCO_TICKS[3] = { 180,    180,    240 };
+    static constexpr int BOMBA_INTERVALLO[3] = { 180,     90,     60 };
+    static constexpr bn::fixed ATTACCO_VX[3] = { bn::fixed(1.2), bn::fixed(1.4), bn::fixed(1.7) };
 
     int fase;
     if (entra_in_nuova_fase(fase))
@@ -1440,7 +1455,9 @@ void boss::update_guardiano()
     }
 
     contatto_cane(stato == GU_ATTACCO ? contact_damage + 2 : contact_damage);
+
     aggiorna_grafica(anim);
+    sprite->set_horizontal_flip(dir == DIR_LEFT);
 }
 
 // ---------------------------------------------------------------

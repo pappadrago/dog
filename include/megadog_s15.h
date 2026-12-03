@@ -78,6 +78,9 @@ namespace megadog_s15 {
         { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 128, 368, 60 },
         { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 1072, 368, 60 },
         { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 2064, 368, 60 },
+        { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 1312, 368, 60 }, // col 82, appoggio riga 24
+        { enemy_tipo::MOVE_TURRET, enemy_attr::ATTR_BULLET, 616, 384, 60 },
+        { enemy_tipo::MOVE_TURRET, enemy_attr::ATTR_BULLET, 2504, 336, 60 },
     };
     constexpr int enemies_count = sizeof(enemies) / sizeof(enemies[0]);
     constexpr door_def doors[] = {
@@ -121,7 +124,7 @@ namespace megadog_s15 {
     };
     constexpr int oggetti_percorso_lineare_count = sizeof(oggetti_percorso_lineare) / sizeof(oggetti_percorso_lineare[0]);
     constexpr onda_def onde[] = {
-        { 1384, 200, 3, 24, PERCORSO_LINEARE_ORIZZONTALE, PERCORSO_SPRITE_16, 48, 30, 30, 12},
+        { 1384, 200, 3, 42, PERCORSO_LINEARE_ORIZZONTALE, PERCORSO_SPRITE_16, 48, 30, 30, 12},
     };
     constexpr int onde_count = sizeof(onde) / sizeof(onde[0]);
     constexpr pingpong_def pingpong[] = {

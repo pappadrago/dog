@@ -88,14 +88,6 @@ enemy::enemy(const enemy_def& def)
     case enemy_tipo::MOVE_STATIC:
     case enemy_tipo::MOVE_STATIC_JUMP:
         break;
-    case enemy_tipo::MOVE_GHOST:
-        spr_itm = bn::sprite_items::enemies2;
-        N = 2 * 3;
-        break;
-    case enemy_tipo::MOVE_GHOST_SHY:
-        spr_itm = bn::sprite_items::enemies2;
-        N = 2 * 3;
-        break;
     case enemy_tipo::MOVE_TURRET:
         spr_itm = bn::sprite_items::zombie;   // placeholder 32x32
         break;
@@ -117,17 +109,30 @@ enemy::enemy(const enemy_def& def)
     }
     else if (tipo == enemy_tipo::MOVE_RAT)
     {
-        actionStand = bn::create_sprite_animate_action_forever(
-            *sprite, 6, spr_itm.tiles_item(),
-            34,35
-        );
-        actionWalk = bn::create_sprite_animate_action_forever(
-            *sprite, 1, spr_itm.tiles_item(),
-            30, 31,32,33,34,35);
+        if (g_rng.get_bool()) {
+            actionStand = bn::create_sprite_animate_action_forever(
+                *sprite, 6, spr_itm.tiles_item(),
+                34, 35
+            );
+            actionWalk = bn::create_sprite_animate_action_forever(
+                *sprite, 1, spr_itm.tiles_item(),
+                30, 31, 32, 33, 34, 35);
+        }
+        else {
+            int b = g_rng.get_bool() ? 38 : 40;
+            actionStand = actionWalk = bn::create_sprite_animate_action_forever(
+                *sprite, 6, spr_itm.tiles_item(),
+                b, b + 1);
+        }
     }
-    else
-
+    else if (tipo == enemy_tipo::MOVE_FLYER || tipo == enemy_tipo::MOVE_GHOST || tipo == enemy_tipo::MOVE_GHOST_SHY)
     {
+        actionWalk = actionStand = bn::create_sprite_animate_action_forever(
+            *sprite, 12, spr_itm.tiles_item(),
+            36, 37
+        );
+    }
+    else {
         actionStand = bn::create_sprite_animate_action_forever(
             *sprite, 6, spr_itm.tiles_item(), N + 1, N + 1);
         actionWalk = bn::create_sprite_animate_action_forever(
@@ -1016,16 +1021,16 @@ void enemy::move_rat()
     // Insegue dog solo se lo vede ed è circa alla sua altezza; altrimenti pattuglia.
     // Sotto i 6 px di distanza non cambia direzione, per evitare il jitter quando gli passa sopra.
     bool insegue = dog_in_sight() && disty_to_dog() < enemy_config::RAT_CHASE_DY
-                   && !g_dog->invulnerability;
+        && !g_dog->invulnerability;
     int d = dir;
     if (insegue && dist_to_dog() > 6)
         d = (g_dog->chr_x > chr_x) ? DIR_RIGHT : DIR_LEFT;
 
     bn::fixed x_avanti = chr_x + bn::fixed(10 * d);
-    bn::fixed y_sotto  = chr_y + box_dim + 2;
+    bn::fixed y_sotto = chr_y + box_dim + 2;
 
     bool muro_o_bordo = (x_avanti <= 0) || (x_avanti >= bn::fixed(mappa.map_w))
-                        || is_solid_at(x_avanti, chr_y, g_schema);
+        || is_solid_at(x_avanti, chr_y, g_schema);
     bool gradino = onGround && !is_standable_at(x_avanti, y_sotto, g_schema);
 
     if (muro_o_bordo || gradino)

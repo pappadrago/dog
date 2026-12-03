@@ -20,15 +20,20 @@ enum class boss_tipo : uint8_t
     SLAMMER,
     TELEPORTER,   // nuovo
     GUARDIANO,    // nuovo
-    SPIRALE       // nuovo
+    SPIRALE,       // nuovo
+    GATTO
 };
 
 
 class boss : public live_obj
 {
 public:
-    bn::optional<bn::sprite_animate_action<8>> actionStand;
-    bn::optional<bn::sprite_animate_action<8>> actionWalk;
+    bn::optional<bn::sprite_animate_action<10>> actionStand;
+    bn::optional<bn::sprite_animate_action<10>> actionWalk;
+    bn::optional<bn::sprite_animate_action<10>> actionMelee;
+    bn::optional<bn::sprite_animate_action<12>> actionSummon;
+
+
     int16_t colpi_rimasti;
     int16_t colpi_totali;
     bn::fixed dimensione;   // lato dello sprite (o del bounding box)
@@ -36,7 +41,7 @@ public:
     uint16_t attributo = enemy_attr::ATTR_NONE;   // era uint8_t: vedi nota in fondo
     uint8_t currentAction = ACTION_MOVE;
 
-    bn::optional<bn::sprite_animate_action<10>> actionMelee;
+    
 
     // usati anche da dog.cpp / collision.iwram.cpp: nomi e visibilità invariati
     int16_t meleeTicks = 0;
@@ -57,8 +62,7 @@ public:
     bool dog_in_melee_range() const;
     bool dog_in_bash_range() const;
 
-    bn::optional<bn::sprite_animate_action<12>> actionSummon;
-
+    
     void avvia_summon();
     void interrompi_summon();
     void completa_summon();

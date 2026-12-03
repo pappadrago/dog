@@ -57,7 +57,7 @@ namespace megadog_s1 {
     constexpr int piattaforme_count = sizeof(piattaforme) / sizeof(piattaforme[0]);
     // piattaforme_mobili: nessuno
     constexpr enemy_def enemies[] = {
-    { enemy_tipo::MOVE_FLYER, enemy_attr::ATTR_BOMB, 60, 68, 80 },  // col 22
+        { enemy_tipo::MOVE_FLYER, enemy_attr::ATTR_NONE, 260, 68, 80 },  // col 22
         { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 360, 208, 80 },  // col 22
         { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 760, 208, 80 },  // col 47
         { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 1320, 416, 80 },  // col 82
@@ -71,12 +71,11 @@ namespace megadog_s1 {
         { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 272, 208, 60 },
         { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 1120, 416, 60 },
         { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 2128, 208, 60 },
+        { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 1008, 208, 60 }, // col 63, appoggio riga 14
 
 
-        // freccia dritta
-        { enemy_tipo::MOVE_TURRET, enemy_attr::ATTR_BULLET  , 400, 100, 60 },
-        // fireball con mira
-        { enemy_tipo::MOVE_TURRET, enemy_attr::ATTR_BULLET , 874, 100, 60 },
+        { enemy_tipo::MOVE_TURRET, enemy_attr::ATTR_BULLET, 548, 144, 60 },
+        { enemy_tipo::MOVE_TURRET, enemy_attr::ATTR_BULLET, 1640, 208, 60 },
 
     };
     constexpr int enemies_count = sizeof(enemies) / sizeof(enemies[0]);
