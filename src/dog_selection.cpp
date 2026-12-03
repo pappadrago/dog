@@ -11,6 +11,10 @@
 #include "bn_regular_bg_ptr.h"
 #include "bn_regular_bg_items_cover.h"
 #include "bn_regular_bg_items_bg_s1.h"
+
+#include "bn_sprite_items_bat.h"
+#include "bn_sprite_items_volti.h"
+
 #include "bn_music.h"
 #include "globals.h"
 #include "save_data.h"
@@ -58,7 +62,7 @@ namespace
         // Un frame: scorrimento parallasse + bn::core::update()
         void frame()
         {
-            g_rng.get_int();   // come prima: tiene "vivo" il generatore con i tempi dell'utente
+            (void)g_rng.get_int();   // come prima: tiene "vivo" il generatore con i tempi dell'utente
             bg0.set_x(bn::fixed(-0.1) + bg0.x());
             bg1.set_x(bn::fixed(-0.2) + bg1.x());
             bn::core::update();
@@ -96,10 +100,10 @@ namespace
 
         testo_t txt_musica;
         auto aggiorna_testo_musica = [&]()
-        {
-            txt_musica.clear();
-            scrivi(gen, 16, g_music_on ? "musica: ON (SELECT)" : "musica: OFF (SELECT)", txt_musica);
-        };
+            {
+                txt_musica.clear();
+                scrivi(gen, 16, g_music_on ? "musica: ON (SELECT)" : "musica: OFF (SELECT)", txt_musica);
+            };
         aggiorna_testo_musica();
 
         int cameo_look_idx = 0;
@@ -110,17 +114,17 @@ namespace
         bn::optional<bn::sprite_animate_action<4>> cameo_anim;
 
         auto spawn_cameo = [&](bool da_sinistra, int look_idx)
-        {
-            const cameo_look& look = CAMEO_LOOKS[look_idx];
-            cameo_da_sinistra = da_sinistra;
-            cameo_x = da_sinistra ? -CAMEO_EDGE_X : CAMEO_EDGE_X;
-            cameo_fase = 0;
-            cameo_sprite = look.item->create_sprite(cameo_x, CAMEO_Y, look.tile);
-            cameo_sprite->set_horizontal_flip(!da_sinistra);
-            cameo_anim = bn::create_sprite_animate_action_forever(
-                *cameo_sprite, 8, look.item->tiles_item(),
-                look.tile + 0, look.tile + 1, look.tile + 2, look.tile + 1);
-        };
+            {
+                const cameo_look& look = CAMEO_LOOKS[look_idx];
+                cameo_da_sinistra = da_sinistra;
+                cameo_x = da_sinistra ? -CAMEO_EDGE_X : CAMEO_EDGE_X;
+                cameo_fase = 0;
+                cameo_sprite = look.item->create_sprite(cameo_x, CAMEO_Y, look.tile);
+                cameo_sprite->set_horizontal_flip(!da_sinistra);
+                cameo_anim = bn::create_sprite_animate_action_forever(
+                    *cameo_sprite, 8, look.item->tiles_item(),
+                    look.tile + 0, look.tile + 1, look.tile + 2, look.tile + 1);
+            };
         spawn_cameo(true, 0);
 
         if (primo_avvio)
@@ -180,7 +184,7 @@ namespace
     // 2) Scelta giocatore (mock: solo scritte; l'immagine coi volti andrà
     //    sopra, nella fascia y = -56..-8, usando sf.cover o un nuovo bg)
     // ------------------------------------------------------------------
-    constexpr const char* NOMI_GIOCATORI[5] = { "Margherita", "Enea", "Mamma", "Papa'", "Ospite" };
+    constexpr const char* NOMI_GIOCATORI[5] = { "MARGHERITA", "ENEA", "MAMMA", "PAPA'", "OSPITE" };
 
     // posizioni del testo (centro) per ciascun giocatore
     constexpr int POS_X[5] = { -56, 56, -56, 56, 0 };
@@ -195,7 +199,9 @@ namespace
         { 2, 4, 4, 4 },
     };
 
-    // ritorna l'indice 0..4, oppure -1 se B (indietro)
+
+    /*
+        // ritorna l'indice 0..4, oppure -1 se B (indietro)
     int schermata_giocatore(bn::sprite_text_generator& gen, sfondo& sf, int iniziale)
     {
         sf.cover.set_visible(false);   // qui andrà l'immagine coi 4 volti
@@ -217,6 +223,7 @@ namespace
                                                   : bn::format<24>("{}", NOMI_GIOCATORI[i]);
                     gen.generate(POS_X[i], POS_Y[i], s, txt);
                 }
+                gen.generate(0, 72, "B: indietro", txt);
                 dirty = false;
             }
 
@@ -236,16 +243,91 @@ namespace
         }
     }
 
-    // ------------------------------------------------------------------
-    // 3) Nuova partita / continua da livello
-    //    ritorna -1 = indietro, 0 = nuova partita, n >= 1 = continua dal livello n
-    // ------------------------------------------------------------------
-    int schermata_partita(bn::sprite_text_generator& gen, sfondo& sf,
-                          const char* nome, const player_save& ps)
+    */
+
+    // Indici dei frame di bat.png: i 4 quarti del ritratto 128x128
+    constexpr int BAT_TILE_TL = 0;
+    constexpr int BAT_TILE_TR = 1;
+    constexpr int BAT_TILE_BL = 2;
+    constexpr int BAT_TILE_BR = 1;
+
+    constexpr int RITRATTO_X = -56;   // centro del ritratto 128x128 (occupa x -120..8, y -64..64)
+    constexpr int RITRATTO_Y = 0;
+    constexpr int LISTA_X = 64;       // colonna dei nomi a destra (x 8..120)
+
+    // ritorna l'indice 0..4, oppure -1 se B (indietro)
+    int schermata_giocatore(bn::sprite_text_generator& gen, sfondo& sf, int iniziale)
     {
         sf.cover.set_visible(false);
 
-        int sel = 1;                      // di default propone "continua"
+        // 4 sprite 64x64 affiancati = un'unica immagine 128x128
+
+        const int tiles[5][4] = { 
+            { 0, 1, 4, 5 },
+            { 2, 3, 6, 7 },
+            { 8, 9, 12, 13 },
+            { 10, 11, 14, 15 },
+            { 16, 17, 20, 21 },
+        };
+
+
+        int sel = iniziale;
+        bool dirty = true;
+        testo_t txt;
+        bn::vector<bn::sprite_ptr, 4> ritratto;
+        while (true)
+        {
+            if (dirty)
+            {
+                ritratto.clear();
+                for (int i = 0; i < 4; ++i)
+                {
+                    int x = RITRATTO_X + (i & 1 ? 32 : -32);
+                    int y = RITRATTO_Y + (i & 2 ? 32 : -32);
+                    bn::sprite_ptr s = bn::sprite_items::volti.create_sprite(x, y, tiles[sel][i]);
+                    s.set_bg_priority(2);
+                    ritratto.push_back(bn::move(s));
+                }
+                txt.clear();
+                gen.set_center_alignment();
+                gen.generate(LISTA_X, -68, "CHI GIOCA?", txt);
+                for (int i = 0; i < 5; ++i)
+                {
+                    bn::string<24> s = (i == sel) ? bn::format<24>("> {} <", NOMI_GIOCATORI[i])
+                        : bn::format<24>("{}", NOMI_GIOCATORI[i]);
+                    gen.generate(LISTA_X, -40 + i * 20, s, txt);
+                }
+                gen.generate(LISTA_X, 72, "B: indietro", txt);
+                dirty = false;
+            }
+
+            sf.frame();
+
+            if (bn::keypad::up_pressed())
+            {
+                sel = (sel + 4) % 5;
+                dirty = true;
+            }
+            else if (bn::keypad::down_pressed())
+            {
+                sel = (sel + 1) % 5;
+                dirty = true;
+            }
+
+            if (bn::keypad::start_pressed())
+                return sel;
+            if (bn::keypad::b_pressed())
+                return -1;
+        }
+    }
+
+    // ritorna -1 = indietro, 0 = nuova partita, n >= 1 = continua dal livello n
+    int schermata_partita(bn::sprite_text_generator& gen, sfondo& sf,
+        const char* nome, const player_save& ps)
+    {
+        sf.cover.set_visible(false);
+
+        int sel = 1;                      // 0 nuova, 1 continua, 2 indietro
         int livello = ps.livello_max;
         bool dirty = true;
         testo_t txt;
@@ -256,25 +338,35 @@ namespace
             {
                 txt.clear();
                 gen.set_center_alignment();
-                gen.generate(0, -48, nome, txt);
+                gen.generate(0, -56, nome, txt);
+                gen.generate(0, -40, ps.difficile ? "(difficolta': DIFFICILE)" : "(difficolta': NORMALE)", txt);
 
                 bn::string<32> r0 = (sel == 0) ? bn::format<32>("> NUOVA PARTITA <")
-                                               : bn::format<32>("NUOVA PARTITA");
+                    : bn::format<32>("NUOVA PARTITA");
                 bn::string<32> r1 = (sel == 1) ? bn::format<32>("> CONTINUA: LIVELLO < {} > <", livello)
-                                               : bn::format<32>("CONTINUA: LIVELLO < {} >", livello);
-                gen.generate(0, -16, r0, txt);
+                    : bn::format<32>("CONTINUA: LIVELLO < {} >", livello);
+                bn::string<32> r2 = (sel == 2) ? bn::format<32>("> INDIETRO <")
+                    : bn::format<32>("INDIETRO");
+                gen.generate(0, -12, r0, txt);
                 gen.generate(0, 8, r1, txt);
-                gen.generate(0, 32, ps.difficile ? "(difficolta': DIFFICILE)" : "(difficolta': NORMALE)", txt);
+                gen.generate(0, 28, r2, txt);
+                gen.generate(0, 72, "B: indietro", txt);
                 dirty = false;
             }
 
             sf.frame();
 
-            if (bn::keypad::up_pressed() || bn::keypad::down_pressed())
+            if (bn::keypad::up_pressed())
             {
-                sel ^= 1;
+                sel = (sel + 2) % 3;
                 dirty = true;
             }
+            else if (bn::keypad::down_pressed())
+            {
+                sel = (sel + 1) % 3;
+                dirty = true;
+            }
+
             if (sel == 1)
             {
                 if (bn::keypad::left_pressed() && livello > 1)
@@ -289,19 +381,21 @@ namespace
                 }
             }
 
-            if (bn::keypad::a_pressed() || bn::keypad::start_pressed())
-                return sel == 0 ? 0 : livello;
             if (bn::keypad::b_pressed())
                 return -1;
+            if (bn::keypad::start_pressed())
+            {
+                if (sel == 2)
+                    return -1;
+                return sel == 0 ? 0 : livello;
+            }
         }
     }
 
-    // ------------------------------------------------------------------
-    // 4) NORMALE / DIFFICILE: ritorna 0 / 1, oppure -1 se B
-    // ------------------------------------------------------------------
+    // ritorna 0 = NORMALE, 1 = DIFFICILE, -1 = indietro
     int schermata_difficolta(bn::sprite_text_generator& gen, sfondo& sf)
     {
-        static constexpr const char* VOCI[2] = { "NORMALE", "DIFFICILE" };
+        static constexpr const char* VOCI[3] = { "NORMALE", "DIFFICILE" };
 
         sf.cover.set_visible(false);
 
@@ -315,29 +409,37 @@ namespace
             {
                 txt.clear();
                 gen.set_center_alignment();
-                gen.generate(0, -40, "DIFFICOLTA'", txt);
+                gen.generate(0, -48, "DIFFICOLTA'", txt);
                 for (int i = 0; i < 2; ++i)
                 {
                     bn::string<24> s = (i == sel) ? bn::format<24>("> {} <", VOCI[i])
-                                                  : bn::format<24>("{}", VOCI[i]);
-                    gen.generate(0, -8 + i * 20, s, txt);
+                        : bn::format<24>("{}", VOCI[i]);
+                    gen.generate(0, -16 + i * 20, s, txt);
                 }
+                gen.generate(0, 72, "B: indietro", txt);
                 dirty = false;
             }
 
             sf.frame();
 
-            if (bn::keypad::up_pressed() || bn::keypad::down_pressed())
+            if (bn::keypad::up_pressed())
             {
-                sel ^= 1;
+                sel = 0;
                 dirty = true;
             }
-            if (bn::keypad::a_pressed() || bn::keypad::start_pressed())
-                return sel;
+            else if (bn::keypad::down_pressed())
+            {
+                sel = 1;
+                dirty = true;
+            }
+
             if (bn::keypad::b_pressed())
                 return -1;
+            if (bn::keypad::start_pressed())
+                return sel;
         }
     }
+
 }
 
 // ----------------------------------------------------------------------
