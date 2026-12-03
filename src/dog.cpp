@@ -234,6 +234,8 @@ void dog::dog_damage_and_jump(int amount, bool left)
 
 void dog::applica_powerup(uint16_t attributo)
 {
+    powerups_bitmap |= attributo;
+
     if (attributo & POWERUP_CORSA) {
         run_acquisito = true;
     }

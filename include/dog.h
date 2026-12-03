@@ -60,6 +60,7 @@ public:
     bn::fixed bonus_salto = ZERO;
     bn::fixed bonus_bau = ZERO;
     int bonus_resistenza = 0;
+    uint16_t powerups_bitmap = 0;
     int charge_ticks = 0;
     void applica_powerup(uint16_t attributo);
     void update_animations();

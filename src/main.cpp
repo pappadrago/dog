@@ -165,6 +165,10 @@ int main()
     bn::sprite_text_generator text_generator(round_font::round_6x6_sprite_font);
     update_text_init(&text_generator);
 
+    uint8_t retained_keys[32] = {};
+    uint16_t retained_powerups = 0;
+    bool restore_progress_after_death = false;
+
     //
 
     while (true) {
@@ -183,6 +187,12 @@ int main()
         g_lava.emplace();
         g_timer.emplace();
         g_dog.emplace();
+        if (restore_progress_after_death) {
+            for (int i = 0; i < 32; ++i)
+                g_dog->chiavi_bitmap[i] = retained_keys[i];
+            g_dog->applica_powerup(retained_powerups);
+            restore_progress_after_death = false;
+        }
         g_piattaforme_mobili.emplace();
         g_healthbar.emplace();
         g_trampolini.emplace();
@@ -372,6 +382,10 @@ int main()
                             continue;   // già raccolta: non riappare
                         }
                     }
+                    if (defs[i].tipo == ITEM_TIPO_POWERUP && defs[i].attributo &&
+                        (g_dog->powerups_bitmap & defs[i].attributo) == defs[i].attributo)
+                        continue;   // già raccolto prima della morte
+
                     item* new_item = new item(defs[i]);
                     if (has_boss_exit && defs[i].tipo == ITEM_TIPO_CHIAVE &&
                         defs[i].attributo == boss_exit_key_id && !boss_key_drop)
@@ -662,6 +676,13 @@ int main()
         hud_reset();
         update_text_clear();
         g_shake_ticks = 0;
+
+        if (game_over) {
+            for (int i = 0; i < 32; ++i)
+                retained_keys[i] = g_dog->chiavi_bitmap[i];
+            retained_powerups = g_dog->powerups_bitmap;
+            restore_progress_after_death = true;
+        }
 
         // ordine inverso rispetto alla creazione; la camera per ultima
         // perché gli sprite ne tengono un riferimento
