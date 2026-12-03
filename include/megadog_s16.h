@@ -89,6 +89,8 @@ namespace megadog_s16 {
         { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 1104, 272, 60 },
         { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 2144, 272, 60 },
         { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 1952, 272, 60 }, // col 122, appoggio riga 18
+        { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 320, 128, 60 }, // col 20, appoggio riga 9
+        { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 2048, 128, 60 }, // col 128, appoggio riga 9
         { enemy_tipo::MOVE_TURRET, enemy_attr::ATTR_BULLET, 1608, 128, 60 },
     };
     constexpr int enemies_count = sizeof(enemies) / sizeof(enemies[0]);

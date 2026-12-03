@@ -72,6 +72,8 @@ namespace megadog_s11 {
         { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 1024, 400, 60 },
         { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 2160, 400, 60 },
         { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 1408, 400, 60 }, // col 88, appoggio riga 26
+        { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 1536, 400, 60 }, // col 96, appoggio riga 26
+        { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 2640, 400, 60 }, // col 165, appoggio riga 26
         { enemy_tipo::MOVE_TURRET, enemy_attr::ATTR_BULLET, 808, 416, 60 },
         { enemy_tipo::MOVE_TURRET, enemy_attr::ATTR_BULLET, 2472, 416, 60 },
     };
