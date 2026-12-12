@@ -72,10 +72,11 @@ private:
     bn::array<int, SNAKE_SEGMENTS> _segment_life;
     bn::array<bn::optional<bn::sprite_ptr>, SNAKE_SEGMENTS> _death_sprites;
     bn::array<bn::optional<bn::sprite_animate_action<9>>, SNAKE_SEGMENTS> _death_animations;
+    bn::optional<bn::sprite_ptr> _death_sprite;
+    bn::optional<bn::sprite_animate_action<9>> _death_animation;
     int  _segment_count = SNAKE_SEGMENTS;
     bool _dying = false;
 
-    int _dir_coda = 1;
     int _anim = 0;
     int _fire_cd = 0;
     int _death_ticks = 0;
@@ -122,4 +123,5 @@ private:
     void check_dog();
     void update_death();
     void update_segment_death_animations();
+    void start_death_animation();
 };

@@ -136,6 +136,9 @@ snake::snake(const snake_def& d) : def(d)
         s.set_z_order(k == 0 ? 0 : 1);
         _segs.push_back(bn::move(s));
     }
+
+    if (_dying)
+        start_death_animation();
 }
 
 // ===============================================================
@@ -188,7 +191,6 @@ void snake::calcola_posizioni_percorso()
 void snake::aggiorna_movimento_percorso()
 {
     bn::fixed old_head = _x[0];
-    bn::fixed old_tail = _x[_segment_count - 1];
 
     _fase = wrap360(_fase + _delta * _sgn);
     calcola_posizioni_percorso();
@@ -198,10 +200,6 @@ void snake::aggiorna_movimento_percorso()
     bn::fixed dh = _x[0] - old_head;
     if (dh > SOGLIA_DIR)       dir = DIR_RIGHT;
     else if (dh < -SOGLIA_DIR) dir = DIR_LEFT;
-
-    bn::fixed dt = _x[_segment_count - 1] - old_tail;
-    if (dt > SOGLIA_DIR)       _dir_coda = DIR_RIGHT;
-    else if (dt < -SOGLIA_DIR) _dir_coda = DIR_LEFT;
 }
 
 // ===============================================================
@@ -231,11 +229,15 @@ void snake::calcola_posizioni_scia()
 // 0 = dog lontano, 1 = dog addosso
 bn::fixed snake::calcola_vicinanza() const
 {
-    if (bn::abs(g_dog->chr_y - chr_y) > VICINO_DY)
+    bn::fixed dy = bn::abs(g_dog->chr_y - chr_y);
+    if (dy > VICINO_DY)
         return ZERO;
 
-    bn::fixed p = bn::fixed(1) - bn::abs(g_dog->chr_x - chr_x).division(VICINO_RAGGIO);
-    return capzero(p, bn::fixed(1));
+    bn::fixed dx = bn::abs(g_dog->chr_x - chr_x);
+    if (dx >= VICINO_RAGGIO)
+        return ZERO;
+
+    return bn::fixed(1) - dx.division(VICINO_RAGGIO);
 }
 
 // Esamina la colonna di tile davanti alla testa, a partire dalla riga dei piedi.
@@ -255,12 +257,10 @@ bool snake::muro_davanti(int& altezza, bool& superabile) const
     if (altezza == 0)
         return false;
 
+    // Per un muro basso servono altezza accettabile e due righe libere sopra.
     if (altezza <= SNAKE_MURO_BASSO_MAX)
-    {
-        // la testa è alta 1 tile: serve spazio libero sopra la cima
         superabile = !is_solid_at(xf, bn::fixed((riga - altezza) * 16 + 8), g_schema) &&
                      !is_solid_at(xf, bn::fixed((riga - altezza - 1) * 16 + 8), g_schema);
-    }
     return true;
 }
 
@@ -580,6 +580,7 @@ void snake::take_damage(int damage, int segment_index)
             life = 0;
             _death_ticks = _segment_count * 4;
             invulnerability = 0;
+            start_death_animation();
             screen_shake(GROUND_POUND_SHAKE_TICKS, GROUND_POUND_SHAKE_AMP);
         }
         else
@@ -619,6 +620,18 @@ void snake::be_hit_by_bark(bn::fixed power, int segment_index)
 
 void snake::update_segment_death_animations()
 {
+    if (_death_animation)
+    {
+        if (_death_animation->done())
+        {
+            _death_sprite->set_visible(false);
+            _death_animation.reset();
+            _death_sprite.reset();
+        }
+        else
+            _death_animation->update();
+    }
+
     for (int k = 0; k < SNAKE_SEGMENTS; ++k)
     {
         if (!_death_animations[k])
@@ -636,6 +649,22 @@ void snake::update_segment_death_animations()
     }
 }
 
+void snake::start_death_animation()
+{
+    _death_sprite = bn::sprite_items::diecloud.create_sprite(
+        _x[0] - HALF_SCREEN_W, _y[0] - HALF_SCREEN_H, BOMB_EXPLOSION_FIRST_TILE);
+    _death_sprite->set_camera(g_camera);
+    _death_sprite->set_bg_priority(1);
+    _death_sprite->set_z_order(0);
+    _death_animation = bn::create_sprite_animate_action_once(
+        *_death_sprite, BOMB_EXPLOSION_FRAME_TICKS, bn::sprite_items::diecloud.tiles_item(),
+        BOMB_EXPLOSION_FIRST_TILE + 0, BOMB_EXPLOSION_FIRST_TILE + 1,
+        BOMB_EXPLOSION_FIRST_TILE + 2, BOMB_EXPLOSION_FIRST_TILE + 3,
+        BOMB_EXPLOSION_FIRST_TILE + 4, BOMB_EXPLOSION_FIRST_TILE + 5,
+        BOMB_EXPLOSION_FIRST_TILE + 6, BOMB_EXPLOSION_FIRST_TILE + 7,
+        BOMB_EXPLOSION_FIRST_TILE + 8);
+}
+
 // Morte: i segmenti spariscono uno alla volta dalla coda verso la testa
 void snake::update_death()
 {
@@ -651,6 +680,7 @@ void snake::update_death()
         bool animations_pending = false;
         for (const auto& animation : _death_animations)
             animations_pending = animations_pending || bool(animation);
+        animations_pending = animations_pending || bool(_death_animation);
 
         distrutto = !animations_pending;
     }
