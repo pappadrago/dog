@@ -5,25 +5,44 @@
 #include "collision.h"
 #include "healthbar.h"
 #include "obj.h"
+#include "schemi.h"
 #include "bn_math.h"
 #include "bn_sound_items.h"
 #include "bn_sprite_items_enemies2.h"
 #include "bn_sprite_items_diecloud.h"
 
-// Tile dello spritesheet "snake" (16x16): adatta agli indici reali
+// Tile dello spritesheet (16x16): adatta agli indici reali
 static constexpr int TILE_TESTA   = 12;
 static constexpr int TILE_CORPO_A = 13;
 static constexpr int TILE_CORPO_B = 14;
 static constexpr int TILE_CODA    = 15;
 
-// Stessi valori di enemy_config (enemy.cpp) per le fireball dei nemici
 static constexpr int       FIREBALL_TILE  = 23;
-static constexpr int       FIREBALL_TTL   = 120;
 static constexpr bn::fixed FIREBALL_SPEED = bn::fixed(1.5);
 
 static constexpr bn::fixed SOGLIA_DIR     = bn::fixed(0.05);
 static constexpr int       SEGMENT_DEATH_FRAME_TICKS = 3;
 static constexpr int       SEGMENT_DEATH_FIRST_TILE = 9;
+
+// --- Modo TERRESTRE: movimento (da tarare) ---
+static constexpr bn::fixed ACCEL_MIN         = bn::fixed(0.02);   // dog lontano
+static constexpr bn::fixed ACCEL_MAX         = bn::fixed(0.08);   // dog addosso
+static constexpr bn::fixed VMAX_MIN          = bn::fixed(1.0);
+static constexpr bn::fixed VMAX_MAX          = bn::fixed(2.0);
+static constexpr bn::fixed VELOCITA_PARTENZA = bn::fixed(0.3);    // dopo inversione o salto
+static constexpr bn::fixed VICINO_RAGGIO     = bn::fixed(96);     // px orizzontali oltre cui dog è "lontano"
+static constexpr bn::fixed VICINO_DY         = bn::fixed(48);     // px verticali oltre cui dog è "lontano"
+
+static constexpr int SNAKE_ANTICIPO_PX      = 4;    // sonda il muro a box_halfdim + 4 px davanti
+static constexpr int SNAKE_MURO_BASSO_MAX   = 2;    // fino a 2 tile (32 px) salta, oltre inverte
+static constexpr int SNAKE_MAX_TENTATIVI    = 3;
+static constexpr int SNAKE_PAUSA_INVERSIONE = 12;
+static constexpr int SNAKE_DISTANZA_SLEEP   = 240<<1;  // lontano da dog e fermo a terra: niente aggiornamento
+
+// --- Modo TERRESTRE: ondeggiamento (solo visivo) ---
+static constexpr bn::fixed ONDA_AMPIEZZA     = bn::fixed(4);    // px verso l'alto
+static constexpr bn::fixed ONDA_GRADI_PER_PX = bn::fixed(12);   // lunghezza d'onda = 30 px
+static constexpr bn::fixed ONDA_SMORZAMENTO  = bn::fixed(0.5);  // px/frame con cui l'ampiezza insegue il target
 
 static bn::fixed wrap360(bn::fixed a)
 {
@@ -62,20 +81,46 @@ static bn::fixed calcola_perimetro(const snake_def& d)
     }
 }
 
+// ---------------------------------------------------------------
+// Costruzione
+// ---------------------------------------------------------------
 snake::snake(const snake_def& d) : def(d)
 {
+    _terrestre = d.modo == SNAKE_MODO_TERRESTRE;
     life = d.life;
     _dying = life <= 0;
-    _perimetro = calcola_perimetro(d);
-    _step  = bn::fixed(SNAKE_SPACING_PX * 360).division(_perimetro);
-    _delta = bn::fixed(d.velocita_x10 * 36).division(_perimetro);   // (v/10) * 360 / perimetro
-    _sgn   = d.oraria ? 1 : -1;
-    _fase  = wrap360(bn::fixed(d.fase_iniziale));
     _fire_cd = d.delay;
 
-    calcola_posizioni();
-    chr_x = _x[0];
-    chr_y = _y[0];
+    if (_terrestre)
+    {
+        chr_x = bn::fixed(d.centro_x);
+        chr_y = bn::fixed(d.centro_y);
+        box_dim = bn::fixed(8);
+        box_halfdim = bn::fixed(6);      // < 8: apply_map() lo usa anche in verticale
+        dir = d.oraria ? DIR_RIGHT : DIR_LEFT;
+        wind_factor = ZERO;
+
+        // scia iniziale: tutti i segmenti impilati sul punto di nascita
+        for (int i = 0; i < SNAKE_STORIA_SIZE; ++i)
+        {
+            _storia_x[i] = d.centro_x;
+            _storia_y[i] = d.centro_y;
+        }
+        _storia_idx = 0;
+        calcola_posizioni_scia();
+    }
+    else
+    {
+        _perimetro = calcola_perimetro(d);
+        _step  = bn::fixed(SNAKE_SPACING_PX * 360).division(_perimetro);
+        _delta = bn::fixed(d.velocita_x10 * 36).division(_perimetro);   // (v/10) * 360 / perimetro
+        _sgn   = d.oraria ? 1 : -1;
+        _fase  = wrap360(bn::fixed(d.fase_iniziale));
+
+        calcola_posizioni_percorso();
+        chr_x = _x[0];
+        chr_y = _y[0];
+    }
 
     for (int k = 0; k < SNAKE_SEGMENTS; ++k)
     {
@@ -92,6 +137,10 @@ snake::snake(const snake_def& d) : def(d)
         _segs.push_back(bn::move(s));
     }
 }
+
+// ===============================================================
+// MODO PERCORSO (comportamento originale)
+// ===============================================================
 
 // Posizione sul percorso per una data fase (gradi 0..360)
 void snake::punto(bn::fixed fase, bn::fixed& x, bn::fixed& y) const
@@ -130,13 +179,244 @@ void snake::punto(bn::fixed fase, bn::fixed& x, bn::fixed& y) const
 }
 
 // Il percorso e' deterministico: il segmento k sta dove la testa era k*_step gradi fa.
-// Niente buffer di storico, solo 16 valutazioni da LUT per frame.
-void snake::calcola_posizioni()
+void snake::calcola_posizioni_percorso()
 {
     for (int k = 0; k < _segment_count; ++k)
         punto(wrap360(_fase - _step * (k * _sgn)), _x[k], _y[k]);
 }
 
+void snake::aggiorna_movimento_percorso()
+{
+    bn::fixed old_head = _x[0];
+    bn::fixed old_tail = _x[_segment_count - 1];
+
+    _fase = wrap360(_fase + _delta * _sgn);
+    calcola_posizioni_percorso();
+    chr_x = _x[0];
+    chr_y = _y[0];
+
+    bn::fixed dh = _x[0] - old_head;
+    if (dh > SOGLIA_DIR)       dir = DIR_RIGHT;
+    else if (dh < -SOGLIA_DIR) dir = DIR_LEFT;
+
+    bn::fixed dt = _x[_segment_count - 1] - old_tail;
+    if (dt > SOGLIA_DIR)       _dir_coda = DIR_RIGHT;
+    else if (dt < -SOGLIA_DIR) _dir_coda = DIR_LEFT;
+}
+
+// ===============================================================
+// MODO TERRESTRE
+// ===============================================================
+
+// Scia: il segmento k sta dove la testa era k * SNAKE_RITARDO_TICKS frame fa
+void snake::registra_posizione(bn::fixed offset_y)
+{
+    _storia_idx = (_storia_idx + 1) % SNAKE_STORIA_SIZE;
+    _storia_x[_storia_idx] = int16_t(chr_x.round_integer());
+    _storia_y[_storia_idx] = int16_t((chr_y + offset_y).round_integer());
+}
+
+void snake::calcola_posizioni_scia()
+{
+    for (int k = 0; k < _segment_count; ++k)
+    {
+        int i = _storia_idx - k * SNAKE_RITARDO_TICKS;
+        if (i < 0)
+            i += SNAKE_STORIA_SIZE;
+        _x[k] = bn::fixed(int(_storia_x[i]));
+        _y[k] = bn::fixed(int(_storia_y[i]));
+    }
+}
+
+// 0 = dog lontano, 1 = dog addosso
+bn::fixed snake::calcola_vicinanza() const
+{
+    if (bn::abs(g_dog->chr_y - chr_y) > VICINO_DY)
+        return ZERO;
+
+    bn::fixed p = bn::fixed(1) - bn::abs(g_dog->chr_x - chr_x).division(VICINO_RAGGIO);
+    return capzero(p, bn::fixed(1));
+}
+
+// Esamina la colonna di tile davanti alla testa, a partire dalla riga dei piedi.
+// Ritorna true se c'è un muro; altezza = tile solide in colonna;
+// superabile = basso abbastanza e con spazio libero sopra per scavalcarlo.
+bool snake::muro_davanti(int& altezza, bool& superabile) const
+{
+    bn::fixed xf = chr_x + (box_halfdim + SNAKE_ANTICIPO_PX).multiplication(dir);
+    int riga = (chr_y + box_dim - 1).integer() >> 4;   // riga appena sopra il terreno
+
+    altezza = 0;
+    while (altezza <= SNAKE_MURO_BASSO_MAX &&
+           is_solid_at(xf, bn::fixed((riga - altezza) * 16 + 8), g_schema))
+        ++altezza;
+
+    superabile = false;
+    if (altezza == 0)
+        return false;
+
+    if (altezza <= SNAKE_MURO_BASSO_MAX)
+    {
+        // la testa è alta 1 tile: serve spazio libero sopra la cima
+        superabile = !is_solid_at(xf, bn::fixed((riga - altezza) * 16 + 8), g_schema) &&
+                     !is_solid_at(xf, bn::fixed((riga - altezza - 1) * 16 + 8), g_schema);
+    }
+    return true;
+}
+
+void snake::inverti()
+{
+    dir = -dir;
+    chr_vx = ZERO;
+    _scavalca = false;
+    _tentativi = 0;
+    _libero_ticks = 0;
+    _pausa = SNAKE_PAUSA_INVERSIONE;
+}
+
+// Chiamata solo a terra, quando la testa sta per avanzare
+void snake::valuta_muro()
+{
+    int altezza = 0;
+    bool superabile = false;
+
+    if (!muro_davanti(altezza, superabile))
+    {
+        if (++_libero_ticks >= 30)
+        {
+            _libero_ticks = 30;
+            _tentativi = 0;
+        }
+        return;
+    }
+
+    _libero_ticks = 0;
+
+    if (superabile && _tentativi < SNAKE_MAX_TENTATIVI)
+    {
+        int riga = (chr_y + box_dim - 1).integer() >> 4;
+        _cima_muro = (riga - altezza + 1) * 16;
+        chr_vy = (altezza > 1) ? BIG_JUMP_VY : MEDIUM_JUMP_VY;   // ~50 px / ~28 px
+        chr_vx = ZERO;
+        onGround = false;
+        _scavalca = true;
+        ++_tentativi;
+    }
+    else
+        inverti();   // muro alto, soffitto basso, bordo mappa o troppi tentativi
+}
+
+// Ondeggiamento: sposta solo la posizione registrata nella scia, non la fisica.
+// Sempre verso l'alto, così non affonda nel terreno.
+bn::fixed snake::aggiorna_ondulazione()
+{
+    bn::fixed target = (onGround && !_scavalca) ? ONDA_AMPIEZZA : ZERO;
+    if (_ampiezza < target)
+    {
+        _ampiezza += ONDA_SMORZAMENTO;
+        if (_ampiezza > target) _ampiezza = target;
+    }
+    else if (_ampiezza > target)
+    {
+        _ampiezza -= ONDA_SMORZAMENTO;
+        if (_ampiezza < target) _ampiezza = target;
+    }
+
+    _fase_onda = wrap360(_fase_onda + bn::abs(chr_vx).multiplication(ONDA_GRADI_PER_PX));
+
+    bn::fixed s = bn::degrees_lut_sin_safe(_fase_onda);   // -1..1
+    return -(_ampiezza.multiplication(s + 1)).multiplication(bn::fixed(0.5));
+}
+
+void snake::muovi_testa()
+{
+    const bn::fixed vicinanza = calcola_vicinanza();
+
+    // --- fase di scavalcamento: sale in verticale, poi riparte in orizzontale ---
+    if (_scavalca)
+    {
+        if (chr_y + box_dim < bn::fixed(_cima_muro))
+        {
+            _scavalca = false;
+            chr_vx = VELOCITA_PARTENZA.multiplication(dir);
+        }
+        else if (chr_vy >= ZERO)
+            inverti();   // apice raggiunto (o testata) senza superare la cima
+    }
+
+    // --- decisione e movimento orizzontale ---
+    if (_pausa > 0)
+    {
+        --_pausa;
+        chr_vx = ZERO;
+    }
+    else if (_scavalca)
+        chr_vx = ZERO;
+    else
+    {
+        if (onGround)
+            valuta_muro();   // può avviare un salto o un'inversione
+
+        if (_pausa == 0 && !_scavalca)
+        {
+            bn::fixed accel = ACCEL_MIN + (ACCEL_MAX - ACCEL_MIN).multiplication(vicinanza);
+            bn::fixed vmax  = VMAX_MIN + (VMAX_MAX - VMAX_MIN).multiplication(vicinanza);
+
+            chr_vx += accel.multiplication(dir);
+            chr_vx = cap(chr_vx, vmax);
+
+            chr_x += chr_vx;
+            apply_map();   // se sbatte azzera chr_vx: valuta_muro() deciderà a terra
+        }
+        else
+            chr_vx = ZERO;
+    }
+
+    // --- gravità (apply_gravity azzera life se cade fuori mappa: la gestiamo noi) ---
+    int vita = life;
+    apply_gravity();
+    life = vita;
+
+    if (chr_y > get_collision_map(g_schema).map_h + 32)
+        distrutto = true;   // caduto nel vuoto
+}
+
+bool snake::aggiorna_movimento_terrestre()
+{
+    // lontano da dog e fermo a terra: niente fisica né grafica
+    if (onGround && !_scavalca && bn::abs(g_dog->chr_x - chr_x) > SNAKE_DISTANZA_SLEEP)
+        return false;
+
+    muovi_testa();
+    if (distrutto)
+        return false;
+
+    registra_posizione(aggiorna_ondulazione());
+    calcola_posizioni_scia();
+    return true;
+}
+
+// La testa segue la velocità reale (la scia si ripiega quando inverte e darebbe un angolo instabile)
+void snake::orienta_testa()
+{
+    bn::sprite_ptr& s = _segs[0];
+    s.set_horizontal_flip(dir < 0);
+
+    bn::fixed ax = _scavalca ? ZERO : bn::abs(chr_vx);
+    int dx = (ax * 16).integer();
+    int dy = (chr_vy * 16).integer();
+    if (!dx && !dy)
+    {
+        s.set_rotation_angle_safe(0);
+        return;
+    }
+
+    s.set_rotation_angle_safe(bn::degrees_atan2(dir < 0 ? dy : -dy, dx));
+}
+
+// ===============================================================
+// COMUNE
+// ===============================================================
 void snake::update()
 {
     update_segment_death_animations();
@@ -150,21 +430,13 @@ void snake::update()
     if (invulnerability > 0)
         invulnerability--;
 
-    bn::fixed old_head = _x[0];
-    bn::fixed old_tail = _x[_segment_count - 1];
-
-    _fase = wrap360(_fase + _delta * _sgn);
-    calcola_posizioni();
-    chr_x = _x[0];
-    chr_y = _y[0];
-
-    bn::fixed dh = _x[0] - old_head;
-    if (dh > SOGLIA_DIR)       dir = DIR_RIGHT;
-    else if (dh < -SOGLIA_DIR) dir = DIR_LEFT;
-
-    bn::fixed dt = _x[_segment_count - 1] - old_tail;
-    if (dt > SOGLIA_DIR)       _dir_coda = DIR_RIGHT;
-    else if (dt < -SOGLIA_DIR) _dir_coda = DIR_LEFT;
+    if (_terrestre)
+    {
+        if (!aggiorna_movimento_terrestre())
+            return;
+    }
+    else
+        aggiorna_movimento_percorso();
 
     _anim++;
     aggiorna_sprite();
@@ -196,18 +468,24 @@ void snake::aggiorna_sprite()
             s.set_tiles(bn::sprite_items::enemies2.tiles_item(), tile);
     }
 
-    bn::fixed head_dx = _x[0] - _x[1];
-    bn::fixed head_dy = _y[0] - _y[1];
-    bn::fixed tail_dx = _x[_segment_count - 2] - _x[_segment_count - 1];
-    bn::fixed tail_dy = _y[_segment_count - 2] - _y[_segment_count - 1];
-    orient_segment(_segs[0], head_dx, head_dy);
-    orient_segment(_segs[_segment_count - 1], tail_dx, tail_dy);
+    int t = _segment_count - 1;
+    if (_terrestre)
+    {
+        orienta_testa();
+        int b = _segment_count > 2 ? 2 : 1;   // baseline più lunga: meno rumore sulla scia
+        orient_segment(_segs[t], _x[t - b] - _x[t], _y[t - b] - _y[t]);
+    }
+    else
+    {
+        orient_segment(_segs[0], _x[0] - _x[1], _y[0] - _y[1]);
+        orient_segment(_segs[t], _x[t - 1] - _x[t], _y[t - 1] - _y[t]);
+    }
 
     for (int k = _segment_count; k < SNAKE_SEGMENTS; ++k)
         _segs[k].set_visible(false);
 }
 
-// Fireball SENZA aim: dritta in orizzontale, nel verso in cui guarda la testa
+// Colpo SENZA aim: dritto in orizzontale, nel verso in cui guarda la testa
 bool snake::spara()
 {
     if (is_solid_at(chr_x, chr_y, g_schema))
@@ -217,7 +495,7 @@ bool snake::spara()
         return false;
 
     bomb_def d;
-    d.tipoProjec    = BOMB_MINA ;
+    d.tipoProjec    = BOMB_MINA;
     d.x             = chr_x + bn::fixed(8 * dir);
     d.y             = chr_y;
     d.vx            = FIREBALL_SPEED * dir;
@@ -234,14 +512,14 @@ bool snake::spara()
     return true;
 }
 
-// Contatto col cane: vale per qualunque segmento
+// Contatto col cane: vale per qualunque segmento ancora vivo
 void snake::check_dog()
 {
     if (g_dog->invulnerability > 0)
         return;
 
     obj segment;
-    for (int k = 0; k < SNAKE_SEGMENTS; ++k)
+    for (int k = 0; k < _segment_count; ++k)
     {
         segment.chr_x = _x[k];
         segment.chr_y = _y[k];
@@ -292,7 +570,7 @@ void snake::take_damage(int damage, int segment_index)
         _segment_life[segment_index] = 0;
 
     life = _segment_life[segment_index];
-    g_healthbar->show(this);   // richiede healthbar::show(const live_obj*)
+    g_healthbar->show(this);
 
     if (_segment_life[segment_index] == 0)
     {

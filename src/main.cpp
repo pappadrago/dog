@@ -165,9 +165,10 @@ int main()
     bn::sprite_text_generator text_generator(round_font::round_6x6_sprite_font);
     update_text_init(&text_generator);
 
-    uint8_t retained_keys[32] = {};
-    uint16_t retained_powerups = 0;
-    bool restore_progress_after_death = false;
+uint8_t  retained_keys[32] = {};
+uint16_t retained_powerups = 0;
+int      retained_giocatore = -1;
+bool     restore_progress_after_death = false;
 
     //
 
@@ -190,17 +191,17 @@ int main()
         g_timer.emplace();
         g_dog.emplace();
 
-        g_dog.emplace();
-        for (int i = 0; i < 32; ++i)
-            g_dog->chiavi_bitmap[i] = inizio.chiavi[i];
-        g_dog->applica_powerup(inizio.powerups);
+for (int i = 0; i < 32; ++i)
+    g_dog->chiavi_bitmap[i] = inizio.chiavi[i];
+g_dog->applica_powerup(inizio.powerups);
 
-        if (restore_progress_after_death) {
-            for (int i = 0; i < 32; ++i)
-                g_dog->chiavi_bitmap[i] = retained_keys[i];
-            g_dog->applica_powerup(retained_powerups);
-            restore_progress_after_death = false;
-        }
+if (restore_progress_after_death && !inizio.nuova_partita
+    && retained_giocatore == inizio.giocatore) {
+    for (int i = 0; i < 32; ++i)
+        g_dog->chiavi_bitmap[i] |= retained_keys[i];   // unione, non sostituzione
+    g_dog->applica_powerup(retained_powerups);
+}
+restore_progress_after_death = false;
 
         g_piattaforme_mobili.emplace();
         g_healthbar.emplace();
@@ -695,6 +696,7 @@ int main()
             for (int i = 0; i < 32; ++i)
                 retained_keys[i] = g_dog->chiavi_bitmap[i];
             retained_powerups = g_dog->powerups_bitmap;
+            retained_giocatore = inizio.giocatore;
             restore_progress_after_death = true;
         }
 

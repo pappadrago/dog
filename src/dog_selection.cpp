@@ -261,15 +261,13 @@ namespace
         sf.cover.set_visible(false);
 
         // 4 sprite 64x64 affiancati = un'unica immagine 128x128
-
         const int tiles[5][4] = { 
             { 0, 1, 4, 5 },
             { 2, 3, 6, 7 },
-            { 8, 9, 12, 13 },
             { 10, 11, 14, 15 },
+            { 8, 9, 12, 13 },
             { 16, 17, 20, 21 },
         };
-
 
         int sel = iniziale;
         bool dirty = true;
@@ -546,6 +544,7 @@ game_start dog_selection_screen(bn::sprite_text_generator& text_generator)
             if (giocatore != GIOCATORE_OSPITE)
                 azzera_giocatore(giocatore, g_difficulty_hard);
             bn::core::update();
+            out.nuova_partita = true;
             return out;
         }
         }

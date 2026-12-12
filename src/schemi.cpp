@@ -322,7 +322,7 @@ bool spawn_boss_schema(int schema)
         g_boss.emplace(100 * 16, 17 * 8, 12, boss_tipo::STREGONE);
         return true;
     case 6:
-        g_boss.emplace(100 * 16, 17 * 8, 14, boss_tipo::SLAMMER);
+        g_boss.emplace(2800, 100, 14, boss_tipo::SLAMMER);
         return true;
     case 7:
         g_boss.emplace(100 * 16, 17 * 8, 12, boss_tipo::CHARGER);
@@ -337,7 +337,7 @@ bool spawn_boss_schema(int schema)
         g_boss.emplace(166 * 16, 14 * 16, 14, boss_tipo::SUMMONER);
         return true;
     case 16:   // Torre finale: arena nel piano alto
-        g_boss.emplace(165 * 16, 4 * 16, 16, boss_tipo::FLYER);
+        g_boss.emplace(165 * 16, 4 * 16, 16, boss_tipo::TELEPORTER);
         return true;
     default:
         return false;

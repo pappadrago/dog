@@ -11,6 +11,7 @@ struct game_start
     int      schema;         // livello da cui partire (1..)
     uint8_t  chiavi[32];     // da copiare in dog::chiavi_bitmap
     uint16_t powerups;       // da passare a dog::applica_powerup()
+    bool nuova_partita;
 };
 
 // Imposta anche g_difficulty_hard.

@@ -115,6 +115,12 @@ namespace megadog_s1 {
         { 2160, 208, 300, 500, 15, 30, PERCORSO_SPRITE_16, 10 },
     };
     constexpr int pingpong_count = sizeof(pingpong) / sizeof(pingpong[0]);
+
+        constexpr snake_def snakes[] = {
+        { 800, 150, 0, 0, SNAKE_ELLISSE, 0, true, 0, 180, 40, 60, SNAKE_MODO_TERRESTRE }
+    };
+    constexpr int snakes_count = sizeof(snakes) / sizeof(snakes[0]);
+
     constexpr uint8_t collision_map_columns = 192;
     constexpr uint8_t collision_map_rows = 32;
 
@@ -172,7 +178,7 @@ namespace megadog_s1 {
             bn::regular_bg_items::megadog_s1fg,
             &collision_map_info_s1,
             scale, scale_count,
-            nullptr, 0,
+            snakes, snakes_count,
             spikes, spikes_count,
             nullptr, 0,
             nullptr, 0,
