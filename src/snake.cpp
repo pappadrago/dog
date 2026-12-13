@@ -1,24 +1,53 @@
 #include "snake.h"
 #include "bomb.h"
+#include "enemy.h"
 #include "globals.h"
 #include "dog.h"
 #include "collision.h"
 #include "healthbar.h"
 #include "obj.h"
 #include "schemi.h"
+#include "lampo.h"
 #include "bn_math.h"
 #include "bn_sound_items.h"
+#include "bn_sprite_item.h"
 #include "bn_sprite_items_enemies2.h"
 #include "bn_sprite_items_diecloud.h"
 
-// Tile dello spritesheet (16x16): adatta agli indici reali
-static constexpr int TILE_TESTA   = 12;
-static constexpr int TILE_CORPO_A = 13;
-static constexpr int TILE_CORPO_B = 14;
-static constexpr int TILE_CODA    = 15;
+// ---------------------------------------------------------------
+// TILESET: aggiungi qui una riga per ogni aspetto nuovo, poi usane l'indice
+// in snake_def::tileset. Gli sprite devono essere 16x16.
+// testa_attacco: tile della testa mostrata per un attimo dopo ogni attacco
+//                (SNAKE_TILE_NESSUNO = non usata)
+// ---------------------------------------------------------------
+#define SNAKE_TILE_NESSUNO 255
 
-static constexpr int       FIREBALL_TILE  = 23;
-static constexpr bn::fixed FIREBALL_SPEED = bn::fixed(1.5);
+struct snake_tileset
+{
+    const bn::sprite_item* sheet;
+    uint8_t testa, corpo_a, corpo_b, coda;
+    uint8_t testa_attacco;
+};
+
+static const snake_tileset TILESETS[] =
+{
+    // 0 = default (comportamento originale)
+    { &bn::sprite_items::enemies2, 12, 13, 14, 15, SNAKE_TILE_NESSUNO },
+    { &bn::sprite_items::enemies2, 16, 17, 18, 17, SNAKE_TILE_NESSUNO },
+    // 1 = esempio: sostituisci con gli indici reali che prepari nel file grafico
+    // { &bn::sprite_items::enemies2, 16, 17, 18, 19, 20 },
+};
+static constexpr int NUM_TILESETS = sizeof(TILESETS) / sizeof(TILESETS[0]);
+
+static constexpr int ATTACCO_TESTA_TICKS = 12;   // durata della tile "testa_attacco"
+
+// Valori per i proiettili (come enemy_config / boss)
+static constexpr bn::fixed MINA_SPEED     = bn::fixed(1.5);
+static constexpr int       MINA_TILE      = 23;
+static constexpr bn::fixed ONDE_SPEED     = bn::fixed(2);
+static constexpr int       ANELLO_ORB     = 6;
+static constexpr int       ANELLO_ROTAZ   = 20;   // gradi di rotazione tra un anello e il successivo
+static constexpr int       FULMINE_ALTEZZA = 100;
 
 static constexpr bn::fixed SOGLIA_DIR     = bn::fixed(0.05);
 static constexpr int       SEGMENT_DEATH_FRAME_TICKS = 3;
@@ -37,7 +66,7 @@ static constexpr int SNAKE_ANTICIPO_PX      = 4;    // sonda il muro a box_halfd
 static constexpr int SNAKE_MURO_BASSO_MAX   = 2;    // fino a 2 tile (32 px) salta, oltre inverte
 static constexpr int SNAKE_MAX_TENTATIVI    = 3;
 static constexpr int SNAKE_PAUSA_INVERSIONE = 12;
-static constexpr int SNAKE_DISTANZA_SLEEP   = 240<<1;  // lontano da dog e fermo a terra: niente aggiornamento
+static constexpr int SNAKE_DISTANZA_SLEEP   = 280;  // lontano da dog e fermo a terra: niente aggiornamento
 
 // --- Modo TERRESTRE: ondeggiamento (solo visivo) ---
 static constexpr bn::fixed ONDA_AMPIEZZA     = bn::fixed(4);    // px verso l'alto
@@ -81,6 +110,149 @@ static bn::fixed calcola_perimetro(const snake_def& d)
     }
 }
 
+// ===============================================================
+// ATTACCHI: funzioni di lancio (ox, oy = punto di partenza)
+// ===============================================================
+namespace
+{
+    // Mina dritta in orizzontale, nel verso indicato
+    bool atk_mina(bn::fixed ox, bn::fixed oy, int verso)
+    {
+        bomb_def d;
+        d.tipoProjec    = BOMB_MINA;
+        d.x             = ox + bn::fixed(8 * verso);
+        d.y             = oy;
+        d.vx            = MINA_SPEED * verso;
+        d.vy            = ZERO;
+        d.ignoreGravity = false;
+        d.ignoreWalls   = false;
+        d.max_bounces   = 0;
+        d.tileIndex     = MINA_TILE;
+        d.angle         = ZERO;   // 0 = niente rotazione, il flip segue il segno di vx
+        if (!spawn_bomb(d))
+            return false;
+        bn::sound_items::fire_lighting.play();
+        return true;
+    }
+
+    // Proiettile che punta a dog (fireball, freccia)
+    bool atk_mirato(uint8_t tipo, uint8_t tile, bool ignora_muri, bn::fixed speed,
+                    bn::fixed ox, bn::fixed oy)
+    {
+        bn::fixed dx = g_dog->chr_x - ox;
+        bn::fixed dy = g_dog->chr_y - oy;
+        bn::fixed angle = bn::degrees_atan2(dy.integer(), dx.integer());
+
+        bomb_def d;
+        d.tipoProjec    = tipo;
+        d.x             = ox;
+        d.y             = oy;
+        d.vx            = bn::degrees_lut_cos_safe(angle).multiplication(speed);
+        d.vy            = bn::degrees_lut_sin_safe(angle).multiplication(speed);
+        d.ignoreGravity = true;
+        d.ignoreWalls   = ignora_muri;
+        d.max_bounces   = 0;
+        d.tileIndex     = tile;
+        d.angle         = -angle;
+        if (!spawn_bomb(d))
+            return false;
+        bn::sound_items::fire_lighting.play();
+        return true;
+    }
+
+    // Bomba a parabola verso dog, con rimbalzi
+    bool atk_bomba(bn::fixed ox, bn::fixed oy, int verso)
+    {
+        bn::fixed dx = g_dog->chr_x - ox;
+        bomb_def d;
+        d.tipoProjec    = BOMB_BOMB;
+        d.x             = ox + bn::fixed(8 * verso);
+        d.y             = oy - 4;
+        d.vx            = cap(dx.division(70), bn::fixed(2.5));
+        d.vy            = bn::fixed(-4.0);
+        d.ignoreGravity = false;
+        d.ignoreWalls   = false;
+        d.max_bounces   = BOMB_MAX_BOUNCES;
+        d.tileIndex     = BOMB_TILE_INDEX;
+        d.angle         = ZERO;
+        return spawn_bomb(d) != nullptr;
+    }
+
+    // Anello di orb ondulanti: gli indici dispari hanno l'onda invertita
+    bool atk_anello(bn::fixed ox, bn::fixed oy, int& angolo_base)
+    {
+        bool almeno_uno = false;
+        for (int i = 0; i < ANELLO_ORB; ++i)
+        {
+            bn::fixed a = bn::fixed((angolo_base + i * 360 / ANELLO_ORB) % 360);
+
+            bomb_def d;
+            d.tipoProjec    = BOMB_ORB;
+            d.x             = ox;
+            d.y             = oy + enemy_config::SPAWN_Y_OFFSET;
+            d.vx            = bn::degrees_lut_cos_safe(a).multiplication(enemy_config::FIREBALL_SPEED);
+            d.vy            = bn::degrees_lut_sin_safe(a).multiplication(enemy_config::FIREBALL_SPEED);
+            d.ignoreGravity = true;
+            d.ignoreWalls   = true;
+            d.max_bounces   = i & 1;   // 1 = onda invertita
+            d.tileIndex     = enemy_config::ORB_TILE_INDEX;
+            d.angle         = ZERO;
+            if (spawn_bomb(d))
+                almeno_uno = true;     // se il pool è pieno, il colpo salta
+        }
+        angolo_base = (angolo_base + ANELLO_ROTAZ) % 360;
+        if (almeno_uno)
+            bn::sound_items::fire_lighting.play();
+        return almeno_uno;
+    }
+
+    // Due onde radenti a destra e a sinistra: dog le schiva saltando
+    bool atk_onde(bn::fixed ox, bn::fixed oy)
+    {
+        bool almeno_uno = false;
+        for (int s = -1; s <= 1; s += 2)
+        {
+            bomb_def d;
+            d.tipoProjec    = BOMB_FIREBALL;
+            d.x             = ox + bn::fixed(s * 10);
+            d.y             = oy + 2;
+            d.vx            = ONDE_SPEED * s;
+            d.vy            = ZERO;
+            d.ignoreGravity = true;
+            d.ignoreWalls   = true;
+            d.max_bounces   = 0;
+            d.tileIndex     = enemy_config::FIREBALL_TILE_INDEX;
+            d.angle         = ZERO;
+            if (spawn_bomb(d))
+                almeno_uno = true;
+        }
+        if (almeno_uno)
+            bn::sound_items::fire_lighting.play();
+        return almeno_uno;
+    }
+
+    // Fulmine che cade sopra dog
+    bool atk_fulmine()
+    {
+        bomb_def d;
+        d.tipoProjec    = BOMB_FULMINE;
+        d.x             = g_dog->chr_x;
+        d.y             = g_dog->chr_y - FULMINE_ALTEZZA;
+        d.vx            = ZERO;
+        d.vy            = ZERO;
+        d.ignoreGravity = false;
+        d.ignoreWalls   = false;
+        d.max_bounces   = 0;
+        d.tileIndex     = 11;
+        d.angle         = ZERO;
+        if (!spawn_bomb(d))
+            return false;
+        lampo_start();
+        bn::sound_items::fire_lighting.play();
+        return true;
+    }
+}
+
 // ---------------------------------------------------------------
 // Costruzione
 // ---------------------------------------------------------------
@@ -90,6 +262,13 @@ snake::snake(const snake_def& d) : def(d)
     life = d.life;
     _dying = life <= 0;
     _fire_cd = d.delay;
+
+    _tiles = &TILESETS[d.tileset < NUM_TILESETS ? d.tileset : 0];
+
+    _da_corpo = (d.attacchi & SNAKE_ATK_DA_CORPO) != 0;
+    _attacchi = d.attacchi & ~SNAKE_ATK_DA_CORPO;
+    if (!_attacchi)
+        _attacchi = SNAKE_ATK_MINA;   // default: comportamento originale
 
     if (_terrestre)
     {
@@ -125,20 +304,25 @@ snake::snake(const snake_def& d) : def(d)
     for (int k = 0; k < SNAKE_SEGMENTS; ++k)
     {
         _segment_life[k] = d.life;
-        int tile = (k == 0) ? TILE_TESTA
-                 : (k == SNAKE_SEGMENTS - 1) ? TILE_CODA
-                 : ((k & 1) ? TILE_CORPO_A : TILE_CORPO_B);
 
-        bn::sprite_ptr s = bn::sprite_items::enemies2.create_sprite(
-            _x[k] - HALF_SCREEN_W, _y[k] - HALF_SCREEN_H, tile);
+        bn::sprite_ptr s = _tiles->sheet->create_sprite(
+            _x[k] - HALF_SCREEN_W, _y[k] - HALF_SCREEN_H, tile_segmento(k));
         s.set_camera(g_camera);
         s.set_bg_priority(1);
         s.set_z_order(k == 0 ? 0 : 1);
         _segs.push_back(bn::move(s));
     }
+}
 
-    if (_dying)
-        start_death_animation();
+// Tile del segmento k secondo il tileset scelto
+int snake::tile_segmento(int k) const
+{
+    if (k == 0)
+        return (_attacco_ticks > 0 && _tiles->testa_attacco != SNAKE_TILE_NESSUNO)
+            ? _tiles->testa_attacco : _tiles->testa;
+    if (k == _segment_count - 1)
+        return _tiles->coda;
+    return (((_anim >> 3) + k) & 1) ? _tiles->corpo_a : _tiles->corpo_b;
 }
 
 // ===============================================================
@@ -191,6 +375,7 @@ void snake::calcola_posizioni_percorso()
 void snake::aggiorna_movimento_percorso()
 {
     bn::fixed old_head = _x[0];
+    bn::fixed old_tail = _x[_segment_count - 1];
 
     _fase = wrap360(_fase + _delta * _sgn);
     calcola_posizioni_percorso();
@@ -200,6 +385,10 @@ void snake::aggiorna_movimento_percorso()
     bn::fixed dh = _x[0] - old_head;
     if (dh > SOGLIA_DIR)       dir = DIR_RIGHT;
     else if (dh < -SOGLIA_DIR) dir = DIR_LEFT;
+
+    bn::fixed dt = _x[_segment_count - 1] - old_tail;
+    if (dt > SOGLIA_DIR)       _dir_coda = DIR_RIGHT;
+    else if (dt < -SOGLIA_DIR) _dir_coda = DIR_LEFT;
 }
 
 // ===============================================================
@@ -229,15 +418,11 @@ void snake::calcola_posizioni_scia()
 // 0 = dog lontano, 1 = dog addosso
 bn::fixed snake::calcola_vicinanza() const
 {
-    bn::fixed dy = bn::abs(g_dog->chr_y - chr_y);
-    if (dy > VICINO_DY)
+    if (bn::abs(g_dog->chr_y - chr_y) > VICINO_DY)
         return ZERO;
 
-    bn::fixed dx = bn::abs(g_dog->chr_x - chr_x);
-    if (dx >= VICINO_RAGGIO)
-        return ZERO;
-
-    return bn::fixed(1) - dx.division(VICINO_RAGGIO);
+    bn::fixed p = bn::fixed(1) - bn::abs(g_dog->chr_x - chr_x).division(VICINO_RAGGIO);
+    return capzero(p, bn::fixed(1));
 }
 
 // Esamina la colonna di tile davanti alla testa, a partire dalla riga dei piedi.
@@ -257,10 +442,12 @@ bool snake::muro_davanti(int& altezza, bool& superabile) const
     if (altezza == 0)
         return false;
 
-    // Per un muro basso servono altezza accettabile e due righe libere sopra.
     if (altezza <= SNAKE_MURO_BASSO_MAX)
+    {
+        // la testa è alta 1 tile: serve spazio libero sopra la cima
         superabile = !is_solid_at(xf, bn::fixed((riga - altezza) * 16 + 8), g_schema) &&
                      !is_solid_at(xf, bn::fixed((riga - altezza - 1) * 16 + 8), g_schema);
+    }
     return true;
 }
 
@@ -438,12 +625,15 @@ void snake::update()
     else
         aggiorna_movimento_percorso();
 
+    if (_attacco_ticks > 0)
+        _attacco_ticks--;
+
     _anim++;
     aggiorna_sprite();
 
     if (_fire_cd > 0)
         _fire_cd--;
-    else if (spara())
+    else if (attacca())
         _fire_cd = def.fireball_period;
 
     check_dog();
@@ -461,11 +651,8 @@ void snake::aggiorna_sprite()
         s.set_y(_y[k] - HALF_SCREEN_H);
         s.set_visible(visibile);
 
-        int tile = k == 0 ? TILE_TESTA
-                 : k == _segment_count - 1 ? TILE_CODA
-                 : (((_anim >> 3) + k) & 1) ? TILE_CORPO_A : TILE_CORPO_B;
         if (k == 0 || k == _segment_count - 1 || anima_corpo)
-            s.set_tiles(bn::sprite_items::enemies2.tiles_item(), tile);
+            s.set_tiles(_tiles->sheet->tiles_item(), tile_segmento(k));
     }
 
     int t = _segment_count - 1;
@@ -485,31 +672,65 @@ void snake::aggiorna_sprite()
         _segs[k].set_visible(false);
 }
 
-// Colpo SENZA aim: dritto in orizzontale, nel verso in cui guarda la testa
-bool snake::spara()
+// Sceglie a caso un tipo tra quelli attivi e lo lancia. true = attacco partito.
+bool snake::attacca()
 {
-    if (is_solid_at(chr_x, chr_y, g_schema))
+    // origine: la testa, oppure (SNAKE_ATK_DA_CORPO) un segmento del corpo a caso
+    int k = 0;
+    if (_da_corpo && _segment_count > 2)
+        k = 1 + g_rng.get_int(_segment_count - 2);
+
+    bn::fixed ox = _x[k];
+    bn::fixed oy = _y[k];
+
+    if (is_solid_at(ox, oy, g_schema))
         return false;
 
-    if (bn::abs(g_dog->chr_x - chr_x) > SCREEN_W)   // fuori schermo: non sprecare uno slot
+    if (bn::abs(g_dog->chr_x - ox) > SCREEN_W)   // fuori schermo: non sprecare uno slot
         return false;
 
-    bomb_def d;
-    d.tipoProjec    = BOMB_MINA;
-    d.x             = chr_x + bn::fixed(8 * dir);
-    d.y             = chr_y;
-    d.vx            = FIREBALL_SPEED * dir;
-    d.vy            = ZERO;
-    d.ignoreGravity = false;
-    d.ignoreWalls   = false;
-    d.max_bounces   = 0;
-    d.tileIndex     = FIREBALL_TILE;
-    d.angle         = ZERO;   // 0 = niente rotazione, il flip segue il segno di vx
+    // dalla testa: nel verso di marcia; dal corpo: verso dog
+    int verso = (k == 0) ? dir : (g_dog->chr_x > ox ? DIR_RIGHT : DIR_LEFT);
 
-    if (!spawn_bomb(d))
-        return false;
-    bn::sound_items::fire_lighting.play();
-    return true;
+    // scelta casuale tra i bit accesi
+    uint16_t disponibili[7];
+    int n = 0;
+    for (int bit = 0; bit < 7; ++bit)
+        if (_attacchi & (1 << bit))
+            disponibili[n++] = uint16_t(1 << bit);
+    uint16_t scelto = disponibili[g_rng.get_int(n)];
+
+    bool partito = false;
+    switch (scelto)
+    {
+    case SNAKE_ATK_FIREBALL:
+        partito = atk_mirato(BOMB_FIREBALL, enemy_config::FIREBALL_TILE_INDEX, true,
+                             enemy_config::FIREBALL_SPEED, ox, oy);
+        break;
+    case SNAKE_ATK_FRECCIA:
+        partito = atk_mirato(BOMB_ARROW, enemy_config::ARROW_TILE_INDEX, false,
+                             enemy_config::ARROW_SPEED, ox, oy);
+        break;
+    case SNAKE_ATK_BOMBA:
+        partito = atk_bomba(ox, oy, verso);
+        break;
+    case SNAKE_ATK_ANELLO:
+        partito = atk_anello(ox, oy, _angolo_anello);
+        break;
+    case SNAKE_ATK_ONDE:
+        partito = atk_onde(ox, oy);
+        break;
+    case SNAKE_ATK_FULMINE:
+        partito = atk_fulmine();
+        break;
+    default:   // SNAKE_ATK_MINA
+        partito = atk_mina(ox, oy, verso);
+        break;
+    }
+
+    if (partito)
+        _attacco_ticks = ATTACCO_TESTA_TICKS;
+    return partito;
 }
 
 // Contatto col cane: vale per qualunque segmento ancora vivo
@@ -580,7 +801,6 @@ void snake::take_damage(int damage, int segment_index)
             life = 0;
             _death_ticks = _segment_count * 4;
             invulnerability = 0;
-            start_death_animation();
             screen_shake(GROUND_POUND_SHAKE_TICKS, GROUND_POUND_SHAKE_AMP);
         }
         else
@@ -620,18 +840,6 @@ void snake::be_hit_by_bark(bn::fixed power, int segment_index)
 
 void snake::update_segment_death_animations()
 {
-    if (_death_animation)
-    {
-        if (_death_animation->done())
-        {
-            _death_sprite->set_visible(false);
-            _death_animation.reset();
-            _death_sprite.reset();
-        }
-        else
-            _death_animation->update();
-    }
-
     for (int k = 0; k < SNAKE_SEGMENTS; ++k)
     {
         if (!_death_animations[k])
@@ -649,22 +857,6 @@ void snake::update_segment_death_animations()
     }
 }
 
-void snake::start_death_animation()
-{
-    _death_sprite = bn::sprite_items::diecloud.create_sprite(
-        _x[0] - HALF_SCREEN_W, _y[0] - HALF_SCREEN_H, BOMB_EXPLOSION_FIRST_TILE);
-    _death_sprite->set_camera(g_camera);
-    _death_sprite->set_bg_priority(1);
-    _death_sprite->set_z_order(0);
-    _death_animation = bn::create_sprite_animate_action_once(
-        *_death_sprite, BOMB_EXPLOSION_FRAME_TICKS, bn::sprite_items::diecloud.tiles_item(),
-        BOMB_EXPLOSION_FIRST_TILE + 0, BOMB_EXPLOSION_FIRST_TILE + 1,
-        BOMB_EXPLOSION_FIRST_TILE + 2, BOMB_EXPLOSION_FIRST_TILE + 3,
-        BOMB_EXPLOSION_FIRST_TILE + 4, BOMB_EXPLOSION_FIRST_TILE + 5,
-        BOMB_EXPLOSION_FIRST_TILE + 6, BOMB_EXPLOSION_FIRST_TILE + 7,
-        BOMB_EXPLOSION_FIRST_TILE + 8);
-}
-
 // Morte: i segmenti spariscono uno alla volta dalla coda verso la testa
 void snake::update_death()
 {
@@ -680,7 +872,6 @@ void snake::update_death()
         bool animations_pending = false;
         for (const auto& animation : _death_animations)
             animations_pending = animations_pending || bool(animation);
-        animations_pending = animations_pending || bool(_death_animation);
 
         distrutto = !animations_pending;
     }

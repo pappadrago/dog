@@ -117,7 +117,10 @@ namespace megadog_s1 {
     constexpr int pingpong_count = sizeof(pingpong) / sizeof(pingpong[0]);
 
         constexpr snake_def snakes[] = {
-        { 800, 150, 0, 0, SNAKE_ELLISSE, 0, true, 0, 180, 40, 60, SNAKE_MODO_TERRESTRE }
+        { 800, 120, 0, 0, SNAKE_ELLISSE, 0, true, 0, 120, 40, 60,
+  SNAKE_MODO_TERRESTRE,
+  SNAKE_ATK_FIREBALL | SNAKE_ATK_ONDE | SNAKE_ATK_DA_CORPO,
+  1 }
     };
     constexpr int snakes_count = sizeof(snakes) / sizeof(snakes[0]);
 
