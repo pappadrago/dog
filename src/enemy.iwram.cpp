@@ -58,6 +58,10 @@ BN_CODE_IWRAM void enemy::throw_aimed_projectile(uint8_t tipoProjec, uint8_t til
     def.max_bounces = 0;
     def.tileIndex = tileIndex;
     def.angle = angle;
-    
+
+
+    if (tipo == MOVE_RAT)
+        def.piccolo = true;   // sprite 8x8, hitbox/danno/esplosione ridotti
+
     spawn_bomb(def);
 }
