@@ -33,8 +33,8 @@ BN_CODE_IWRAM void bau::update()
     bn::fixed reach = hit_half + 8;   // 8 = mezza hitbox del nemico
     for (enemy* enem : *g_enemies)
     {
-        if (enem->invulnerability > 0 || enem->is_dead()) continue;
 
+if (enem->is_dead() || enem->is_intangible()) continue;
         bool hit = bn::abs(enem->chr_x - chr_x) < reach &&
             bn::abs(enem->chr_y - chr_y) < reach;
         if (hit)
@@ -60,7 +60,7 @@ BN_CODE_IWRAM void bau::update()
         }
     }
 
-    if (g_boss.has_value() && g_boss->invulnerability == 0)
+    if (g_boss.has_value() && g_boss->life > 0)
     {
         bn::fixed boss_half = g_boss->dimensione / 2;
         bool hit_boss = bn::abs(g_boss->chr_x - chr_x) < hit_half + boss_half &&
