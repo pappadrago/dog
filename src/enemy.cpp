@@ -697,7 +697,8 @@ void enemy::update_attack()
 {
     if (attack_cd > 0) { attack_cd--; return; }
     if (!(attributo & (ATTR_PROJ_MASK | ATTR_MELEE | ATTR_BASH))) return;
-
+    if (tipo == MOVE_RAT) return;   // il topo spara solo da move_rat(), quando è bloccato durante l'inseguimento
+    
     bn::fixed dist2dog = dist_to_dog();
     if (dist2dog.integer() > HALF_SCREEN_W)return;
     bn::fixed disty2dog = disty_to_dog();
@@ -1035,10 +1036,15 @@ void enemy::move_rat()
 
     if (muro_o_bordo || gradino)
     {
-        if (insegue)             // non si butta nel vuoto e non sbatte: si ferma e aspetta
+        if (insegue)             // non si butta nel vuoto e non sbatte: si ferma e spara (se può)
         {
             dir = d;
             chr_accx = 0;
+            if (attack_cd == 0 && (attributo & ATTR_PROJ_MASK))
+            {
+                fire(pick_projectile());   // sceglie a caso tra i proiettili attivi
+                attack_cd = enemy_config::RAT_FIRE_PERIOD;
+            }
             return;
         }
         d = -d;                  // in pattuglia: inverte
