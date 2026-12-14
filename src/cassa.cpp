@@ -176,8 +176,7 @@ bool cassa::colpisci_nemici()
 
     for (enemy* e : *g_enemies)
     {
-        if (e->distrutto || e->is_dead() || e->invulnerability > 0) continue;
-
+        if (e->distrutto || e->is_dead() || e->is_intangible()) continue;
         bn::fixed testa = e->chr_y - e->box_dim;
         bool sopra_in_x = bn::abs(e->chr_x - chr_x) < box_halfdim + e->box_halfdim;
 
