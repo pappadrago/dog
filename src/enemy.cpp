@@ -737,41 +737,66 @@ void enemy::takeDamage(int damage) {
 
 void enemy::beHitByBark(int _dir, bn::fixed power)
 {
+    const bool vulnerabile = invulnerability == 0;
+    int damage = (BAU_DAMAGE + power.multiplication(BAU_DAMAGE)).integer();
 
     if (tipo == MOVE_TURRET)
     {
-        takeDamage((BAU_DAMAGE + power.multiplication(BAU_DAMAGE)).integer());
-        invulnerability = 30;   // senza, un bau carico la colpirebbe a ogni frame
+        if (vulnerabile) { takeDamage(damage); invulnerability = 30; }
         return;
     }
 
     chr_vy = ENEMY_MEDIUM_JUMP_VY - power.multiplication(bn::fixed(1.5));
     chr_vx = (SMALL_VX_R + power.multiplication(SMALL_VX_R)).multiplication(_dir);
-
     chr_accx = bn::fixed(0);
-
     currentAction = ACTION_STUN;
-    ticks2action = 60;   // per l'intera durata dello stordimento non collide col corpo del cane
-
-
-    int damage = (BAU_DAMAGE + power.multiplication(BAU_DAMAGE)).integer();
-    takeDamage(damage);
+    ticks2action = 60;
+    if (vulnerabile) takeDamage(damage);
 }
 
-void enemy::beHitByDog()
+void enemy::beHitByDog(int danno)
 {
-    if (tipo == MOVE_TURRET) return;   // il contatto non la sposta né la danneggia (dog subisce comunque danno)
+    if (tipo == MOVE_TURRET) return;
+    const bool vulnerabile = invulnerability == 0;
 
-    // questo è il contatto fisico con il cane, non un colpo di arma: il nemico viene respinto e stordito
     chr_vy = ENEMY_MEDIUM_JUMP_VY;
     chr_vx = g_dog->chr_vx > 0 ? SMALL_VX_R : SMALL_VX_L;
     chr_accx = bn::fixed(0);
-
     currentAction = ACTION_STUN;
-    ticks2action = invulnerability = 60;   // per l'intera durata dello stordimento non collide col corpo del cane
+    ticks2action = 60;
 
-    takeDamage(10);
-    g_healthbar->show(this);
+    if (vulnerabile)
+    {
+        invulnerability = 60;
+        takeDamage(danno);
+        g_healthbar->show(this);
+    }
+}
+
+void enemy::beHitByShockwave(int _dir)
+{
+    const bool vulnerabile = invulnerability == 0;
+    if (tipo == MOVE_TURRET)
+    {
+        if (vulnerabile) { takeDamage(5); invulnerability = ONDA_URTO_STUN_TICKS; }
+        return;
+    }
+    chr_vy = ENEMY_MEDIUM_JUMP_VY;
+    chr_vx = SMALL_VX_R.multiplication(bn::fixed(_dir));
+    chr_accx = bn::fixed(0);
+    currentAction = ACTION_STUN;
+    ticks2action = ONDA_URTO_STUN_TICKS;
+    if (vulnerabile) { invulnerability = ONDA_URTO_STUN_TICKS; takeDamage(5); }
+}
+
+void enemy::beHitByCassa(int damage)
+{
+    const bool vulnerabile = invulnerability == 0;
+    if (tipo == MOVE_TURRET) { if (vulnerabile) takeDamage(damage); return; }
+    chr_vx = ZERO; chr_accx = ZERO;
+    currentAction = ACTION_STUN;
+    ticks2action = 60;
+    if (vulnerabile) takeDamage(damage);
 }
 
 void enemy::throw_bomb()
@@ -874,18 +899,6 @@ void enemy::melee()
     spawn_bomb(def, dir);
 }
 
-void enemy::beHitByShockwave(int _dir)
-{
-    if (tipo == MOVE_TURRET) { takeDamage(5); invulnerability = ONDA_URTO_STUN_TICKS; return; }
-
-    chr_vy = ENEMY_MEDIUM_JUMP_VY;                          // saltello
-    chr_vx = SMALL_VX_R.multiplication(bn::fixed(_dir));    // lontano dal cane
-    chr_accx = bn::fixed(0);
-
-    currentAction = ACTION_STUN;
-    ticks2action = invulnerability = ONDA_URTO_STUN_TICKS;  // 30 frame, niente danno al nemico
-    takeDamage(5);
-}
 
 
 void enemy::die(int _dir)
@@ -999,19 +1012,6 @@ void enemy::fire(int32_t type)
         break;
     }
 
-}
-
-void enemy::beHitByCassa(int damage)
-{
-    if (tipo == MOVE_TURRET) { takeDamage(damage); return; }
-
-    // colpo in testa: il nemico si ferma stordito sul posto, senza essere respinto
-    chr_vx = ZERO;
-    chr_accx = ZERO;
-
-    currentAction = ACTION_STUN;
-    ticks2action = 60;
-    takeDamage(damage);
 }
 
 void enemy::move_rat()
