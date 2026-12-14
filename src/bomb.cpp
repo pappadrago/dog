@@ -6,6 +6,8 @@
 #include "bn_sprite_items_diecloud.h"
 #include "collision.h"
 #include <bn_sound_items.h>
+#include "bn_sprite_items_bullets8.h"
+#include "bn_sprite_items_smallcloud.h"
 
 bomb::bomb(const bomb_def& def)
 {
@@ -18,10 +20,21 @@ bomb::bomb(const bomb_def& def)
     ignoreGravity = def.ignoreGravity;
     ignoreWalls = def.ignoreWalls;
 
-    box_dim = bn::fixed(8);
-    box_halfdim = bn::fixed(4);
+        // --- piccolo ---
+    // il FULMINE resta sempre grande: la sua animazione usa tile 32x32
+    piccolo = def.piccolo && tipoProjec != BOMB_FULMINE;
 
-    if (tipoProjec == BOMB_MINA || tipoProjec == BOMB_BOMB || tipoProjec == BOMB_FULMINE) {
+    box_dim = piccolo ? bn::fixed(4) : bn::fixed(8);
+    box_halfdim = piccolo ? bn::fixed(2) : bn::fixed(4);
+
+    if (piccolo)
+    {
+        sprite = bn::sprite_items::bullets8.create_sprite(
+            chr_x - HALF_SCREEN_W, chr_y - HALF_SCREEN_H, def.tileIndex);
+        // actionExplode viene creata in explode(): serve uno sprite 16x16 nuovo,
+        // perché la forma di uno sprite non si cambia con set_tiles()
+    }
+    else if (tipoProjec == BOMB_MINA || tipoProjec == BOMB_BOMB || tipoProjec == BOMB_FULMINE) {
         sprite = bn::sprite_items::diecloud.create_sprite(chr_x - HALF_SCREEN_W, chr_y - HALF_SCREEN_H, 0);
         actionExplode = bn::create_sprite_animate_action_once(
             *sprite, BOMB_EXPLOSION_FRAME_TICKS, bn::sprite_items::diecloud.tiles_item(),
@@ -104,15 +117,34 @@ void bomb::hide_and_finish()
 void bomb::explode()
 {
     exploded = true;
-    screen_shake(GROUND_POUND_SHAKE_TICKS, GROUND_POUND_SHAKE_AMP);
+    if (piccolo)
+        screen_shake(GROUND_POUND_SHAKE_TICKS / 2, 1);
+    else
+        screen_shake(GROUND_POUND_SHAKE_TICKS, GROUND_POUND_SHAKE_AMP);
     chr_vx = chr_vy = ZERO;
+
+    if (piccolo)
+    {
+        // l'animazione tiene una copia dello sprite 8x8: va azzerata prima di sostituirlo
+        actionExplode.reset();
+        if (sprite->affine_mat())
+            sprite->remove_affine_mat();
+        sprite = bn::sprite_items::smallcloud.create_sprite(
+            chr_x - HALF_SCREEN_W, chr_y - HALF_SCREEN_H, BOMB_SMALL_EXPLOSION_FIRST_TILE);
+        sprite->set_bg_priority(0);
+        sprite->set_camera(g_camera);
+        const int T = BOMB_SMALL_EXPLOSION_FIRST_TILE;
+        actionExplode = bn::create_sprite_animate_action_once(
+            *sprite, BOMB_EXPLOSION_FRAME_TICKS, bn::sprite_items::smallcloud.tiles_item(),
+            T + 0, T + 1, T + 2, T + 3, T + 4, T + 5, T + 6, T + 7, T + 8);
+    }
+
     sprite->set_visible(true);
     if (actionExplode) actionExplode->reset();
     if (actionThunder) actionThunder->reset();
     if (actionFulmine) actionFulmine->reset();
     bn::sound_items::bomb.play();
 }
-
 void bomb::update_explosion()
 {
     if (tipoProjec == BOMB_FULMINE)
@@ -146,13 +178,14 @@ void bomb::update_explosion()
     // Danno al cane
     if (g_dog->invulnerability == 0)
     {
+        const int raggio = piccolo ? BOMB_SMALL_EXPLOSION_RADIUS : BOMB_EXPLOSION_RADIUS;
         bn::fixed dx = g_dog->chr_x - chr_x;
-        bn::fixed dy = (g_dog->chr_y + 6) - chr_y;   // hitbox del cane, come in collision.cpp
+        bn::fixed dy = (g_dog->chr_y + 6) - chr_y;
 
-        if (bn::abs(dx) < BOMB_EXPLOSION_RADIUS + 8 &&
-            bn::abs(dy) < BOMB_EXPLOSION_RADIUS + 13)
+        if (bn::abs(dx) < raggio + 8 &&
+            bn::abs(dy) < raggio + 13)
         {
-            g_dog->dog_damage_and_jump(15, dx < 0);
+            g_dog->dog_damage_and_jump(danno(15), dx < 0);
         }
     }
 
