@@ -16,8 +16,7 @@
 BN_CODE_IWRAM void bau::update()
 {
     if (ticks < 0) {
-        ticks++;
-        sprite.set_visible(ticks != 0 && (-ticks) % 2);
+        update_impact();
         return;
     }
 
@@ -41,9 +40,10 @@ BN_CODE_IWRAM void bau::update()
         if (hit)
         {
             enem->beHitByBark(enem->chr_x < g_dog->chr_x ? DIR_LEFT : DIR_RIGHT, power);
-            if (power < bn::fixed(1)) {
-                ticks = -20;
-            }
+            if (power < bn::fixed(1))
+                impact();
+            else
+                pulse();   // a piena carica il bau prosegue
             break;
         }
     }
@@ -56,6 +56,7 @@ BN_CODE_IWRAM void bau::update()
         {
             s->be_hit_by_bark(power, segment_index);
             s->invulnerability = (ticks > 0 ? ticks : 0) + 1;
+            pulse();
         }
     }
 
@@ -68,7 +69,7 @@ BN_CODE_IWRAM void bau::update()
         {
             int damage = (BAU_DAMAGE + power.multiplication(BAU_DAMAGE)).integer();
             g_boss->subisci_colpo(damage);
-            ticks = -20;
+            impact();
         }
     }
 
@@ -84,7 +85,7 @@ BN_CODE_IWRAM void bau::update()
             {
                 switch_item->commuta_sblocco();
                 g_dog->show_str("yeah");
-                ticks = -20;
+                impact();
                 break;
             }
         }
@@ -101,7 +102,7 @@ BN_CODE_IWRAM void bau::update()
                 oggetto->colpito_da_bau(chr_vx < 0 ? DIR_LEFT : DIR_RIGHT, power);   // via in direzione del bau
                 oggetto->ticks_immune_bau = (ticks > 0 ? ticks : 0) + 1;   // un solo colpo per bau
 
-                ticks = -20;
+                impact();
             }
         };
 
@@ -116,11 +117,13 @@ BN_CODE_IWRAM void bau::update()
 
     if (ticks > 0) {
         ticks--;
-        if (ticks == 0) {
-            ticks = -1;
-        }
+        if (ticks == 0)
+            impact(false);   // fine corsa: breve rimpicciolimento senza shake/suono
     }
+
+    if (pulse_ticks > 0)
+        update_pulse();
+
     sprite.set_x(chr_x - HALF_SCREEN_W);
     sprite.set_y(chr_y - HALF_SCREEN_H);
-
 }
