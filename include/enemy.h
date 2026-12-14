@@ -221,4 +221,5 @@ namespace enemy_config {
     constexpr bn::fixed RAT_CHASE_DY        = bn::fixed(24);  // insegue solo se dog è circa alla sua altezza
     constexpr int       RAT_LIFE            = 20;
     constexpr int       RAT_CONTACT_DAMAGE  = 2;
+    constexpr int       RAT_FIRE_PERIOD     = 90;   // frame minimi tra due colpi del topo
 }
