@@ -211,25 +211,24 @@ void dog::update_animations() {
 
 void dog::dog_damage(int amount)
 {
-    if (life > 0) {
-        if (su_scala())
-            scala_corrente->rilascia(*this, intent_scala);
-
-        actionColpito->reset();
-        colpito_anim_ticks = COLPITO_ANIM_TICKS;
-        life -= amount;
-        show_nr(-amount);
-        if (life <= 0) {
-            life = 0;
-        }
-    }
+    if (invulnerability > 0 || life <= 0) return;   // esente dai danni
+    if (su_scala())
+        scala_corrente->rilascia(*this, intent_scala);
+    actionColpito->reset();
+    colpito_anim_ticks = COLPITO_ANIM_TICKS;
+    life -= amount;
+    show_nr(-amount);
+    if (life <= 0) life = 0;
 }
+
 void dog::dog_damage_and_jump(int amount, bool left)
 {
+    const bool danneggiabile = invulnerability == 0;
     dog_damage(amount);
-    chr_vx = left ? SMALL_VX_L : SMALL_VX_R;
+    chr_vx = left ? SMALL_VX_L : SMALL_VX_R;   // il colpo si "sente" sempre
     chr_vy = MEDIUM_JUMP_VY;
-    invulnerability = 60;
+    if (danneggiabile)
+        invulnerability = 60;                  // altrimenti ogni urto rinnoverebbe l'invulnerabilità
 }
 
 void dog::applica_powerup(uint16_t attributo)
@@ -336,9 +335,6 @@ void dog::update()
     //  resettare qui a ogni frame e lasciare che un'eventuale zona di lava la rialzi più tardi nello stesso giro 
     // produce il comportamento corretto
     sprite->set_bg_priority(1);
-
-
-
 
     // --- Timer di tolleranza ---
     if (onGround)
@@ -511,49 +507,30 @@ void dog::update()
     if (invulnerability > 0)
         invulnerability--;
 
-    // --- Dog vs nemici ---
-    if (!invulnerability)
+// --- Dog vs nemici ---
+for (enemy* enem : *g_enemies)
+{
+    if (enem->is_dead() || enem->is_intangible()) continue;
+    if (!check_collision_16(*enem)) continue;
+
+    if (ground_pound_engaged && enem->currentAction != ACTION_ATTACK)
     {
-        for (enemy* enem : *g_enemies)
-        {
-            if (enem->invulnerability == 0 && !enem->is_dead()) {
-                if (ground_pound_engaged && enem->currentAction != ACTION_ATTACK) {
-                    bool hit = check_collision_16(*enem);
-                    if (hit)
-                    {
-                        enem->beHitByDog();
-                        enem->takeDamage(10);
-                        enem->invulnerability = 60;
-                        chr_vy = SMALL_JUMP_VY;
-                        chr_vx = (enem->chr_x < chr_x) ? SMALL_VX_R : SMALL_VX_L;
-                        continue;
-                    }
-                }
-
-                if (check_collision_16(*enem))
-                {
-                    enem->beHitByDog();
-                    dog_damage_and_jump(enem->contact_damage, chr_x < enem->chr_x);
-                }
-            }
-        }
-
-        if (g_boss.has_value() && g_boss->attivo && g_boss->invulnerability == 0)
-        {
-            bool hit = false;
-            bool hitByMelee = false;
-            if (g_boss->melee_damage && g_boss->currentAction == ACTION_ATTACK && g_boss->ticks_attacco_melee <= 16) {
-                hit = check_collision_melee_boss(*g_boss);
-                hitByMelee = true;
-            }
-            // else  hit = check_collision_16_boss(*g_boss);
-
-            if (hit)
-            {
-                dog_damage_and_jump(hitByMelee ? g_boss->melee_damage : g_boss->contact_damage, chr_x < g_boss->chr_x);
-            }
-        }
+        enem->beHitByDog(20);   // prima: beHitByDog (10) + takeDamage (10)
+        chr_vy = SMALL_JUMP_VY;
+        chr_vx = (enem->chr_x < chr_x) ? SMALL_VX_R : SMALL_VX_L;
+        continue;
     }
+
+    enem->beHitByDog();
+    dog_damage_and_jump(enem->contact_damage, chr_x < enem->chr_x);
+}
+
+if (g_boss.has_value() && g_boss->attivo && g_boss->life > 0)
+{
+    if (g_boss->melee_damage && g_boss->currentAction == ACTION_ATTACK &&
+        g_boss->ticks_attacco_melee <= 16 && check_collision_melee_boss(*g_boss))
+        dog_damage_and_jump(g_boss->melee_damage, chr_x < g_boss->chr_x);
+}
 
     if (atterrato_ora && onGround) {
         doppio_salto_disponibile = doppio_salto_acquisito;
