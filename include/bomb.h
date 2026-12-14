@@ -66,8 +66,10 @@ private:
     bool exploded = false;
     void explode();
     void update_explosion();
-
     void hide_and_finish();
+
+    bool piccolo = false;
+    int danno(int base) const { return piccolo ? (base > 1 ? (base + 1) / 2 : 1) : base; }
 };
 
 bomb* spawn_bomb(const bomb_def& def, int direction = 0);
