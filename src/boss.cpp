@@ -868,8 +868,6 @@ void boss::aggiorna_grafica(int anim, int x_offset)
 // dog::update() non controlla il contatto col corpo del boss: lo gestiamo qui
 void boss::contatto_cane(int danno)
 {
-    if (g_dog->invulnerability > 0)
-        return;
     if (check_collision_16_boss(*this))
         g_dog->dog_damage_and_jump(danno, g_dog->chr_x < chr_x);
 }
