@@ -33,6 +33,15 @@ namespace
     }
 }
 
+bool check_collision_8(const obj& object) {
+    bn::fixed dog_hw = 12, dog_hh = 6;
+    bn::fixed ball_hw = 4, ball_hh = 4;
+
+    return collision_aabb(object.chr_x.data(), object.chr_y.data(),
+        g_dog->chr_x.data(), g_dog->chr_y.data(),
+        (dog_hw + ball_hw).data(), (dog_hh + ball_hh).data());
+}
+
 bool check_collision_16(const obj& object) {
     bn::fixed dog_hw = 12, dog_hh = 6;
     bn::fixed ball_hw = 8, ball_hh = 8;
