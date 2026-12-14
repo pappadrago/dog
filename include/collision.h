@@ -9,3 +9,5 @@ bool check_collision_boss(const obj& object);
 
 bool check_collision_melee_boss(const obj& object);
 bool check_collision_16_boss(const obj& object);
+
+bool check_collision_8(const obj& object);
