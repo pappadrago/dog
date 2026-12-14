@@ -30,6 +30,8 @@ enum bomb_tipo : uint8_t
     BOMB_ORB
 };
 
+#define BOMB_SMALL_EXPLOSION_RADIUS     10   // metà di BOMB_EXPLOSION_RADIUS
+#define BOMB_SMALL_EXPLOSION_FIRST_TILE 0    // primo frame in smallcloud (16x16)
 
 struct bomb_def
 {
@@ -39,6 +41,7 @@ struct bomb_def
     int max_bounces;
     uint8_t tileIndex;
     bn::fixed angle;
+    bool piccolo = false;   // true: sprite 8x8, hitbox/danno/esplosione ridotti
 };
 
 
