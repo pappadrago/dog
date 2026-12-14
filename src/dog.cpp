@@ -221,14 +221,15 @@ void dog::dog_damage(int amount)
     if (life <= 0) life = 0;
 }
 
+
 void dog::dog_damage_and_jump(int amount, bool left)
 {
-    const bool danneggiabile = invulnerability == 0;
+    if (invulnerability > 0) return;   // nessun danno e nessun rimbalzo: ci pensa la separazione
+
     dog_damage(amount);
-    chr_vx = left ? SMALL_VX_L : SMALL_VX_R;   // il colpo si "sente" sempre
+    chr_vx = left ? SMALL_VX_L : SMALL_VX_R;
     chr_vy = MEDIUM_JUMP_VY;
-    if (danneggiabile)
-        invulnerability = 60;                  // altrimenti ogni urto rinnoverebbe l'invulnerabilità
+    invulnerability = 60;
 }
 
 void dog::applica_powerup(uint16_t attributo)
@@ -523,6 +524,7 @@ for (enemy* enem : *g_enemies)
 
     enem->beHitByDog();
     dog_damage_and_jump(enem->contact_damage, chr_x < enem->chr_x);
+    separa_dog(*enem, bn::fixed(16));   // 8 + 8, come check_collision_16
 }
 
 if (g_boss.has_value() && g_boss->attivo && g_boss->life > 0)
@@ -651,4 +653,23 @@ if (g_boss.has_value() && g_boss->attivo && g_boss->life > 0)
     if (!su_scala())
         apply_gravity();
 
+}
+void dog::separa_dog(const obj& altro, bn::fixed distanza_min)
+{
+    bn::fixed dx = g_dog->chr_x - altro.chr_x;
+    bn::fixed sovrapposizione = distanza_min - bn::abs(dx);
+    if (sovrapposizione <= 0) return;
+
+    int verso = dx > 0 ? DIR_RIGHT : (dx < 0 ? DIR_LEFT : -g_dog->dir);
+    bn::fixed nuovo_x = g_dog->chr_x + sovrapposizione * verso;
+    bn::fixed bordo = nuovo_x + g_dog->box_halfdim * verso;
+
+    // non spingerlo dentro un muro
+    if (is_solid_at(bordo, g_dog->chr_y, g_schema) ||
+        is_solid_at(bordo, g_dog->chr_y + g_dog->box_halfdim, g_schema))
+        return;
+
+    g_dog->chr_x = nuovo_x;
+    if (g_dog->chr_vx * verso < 0)
+        g_dog->chr_vx = ZERO;   // sta camminando contro il nemico: non deve compenetrarlo
 }

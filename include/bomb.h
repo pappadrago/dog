@@ -31,7 +31,7 @@ enum bomb_tipo : uint8_t
 };
 
 #define BOMB_SMALL_EXPLOSION_RADIUS     10   // metà di BOMB_EXPLOSION_RADIUS
-#define BOMB_SMALL_EXPLOSION_FIRST_TILE 0    // primo frame in smallcloud (16x16)
+#define BOMB_SMALL_EXPLOSION_FIRST_TILE 28    // primo frame in smallcloud (16x16)
 
 struct bomb_def
 {

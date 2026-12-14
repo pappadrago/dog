@@ -23,9 +23,9 @@ class dog : public live_obj
 {
 public:
     bn::optional<bn::sprite_item>              spriteItems;
-        bn::optional<bn::sprite_animate_action<8>> actionStand;
+    bn::optional<bn::sprite_animate_action<8>> actionStand;
     bn::optional<bn::sprite_animate_action<8>> actionWalk;
-    
+
     int score = 0;
 
     // Contatori dello schema corrente (usati solo dall'HUD)
@@ -85,7 +85,7 @@ public:
     bn::optional<bn::sprite_animate_action<8>> actionScalaSu;
     bn::optional<bn::sprite_animate_action<8>> actionScalaGiu;
     bool era_su_scala = false;   // per resettare le animazioni all'aggancio
-        
+
     u_int8_t wall_jump_anim_ticks = 0;
 
     bool doppio_salto_acquisito = false;
@@ -142,4 +142,6 @@ public:
     bn::vector<bn::sprite_ptr, 32> numero_sprites;
     void show_nr(int n);
     void show_str(bn::string<32> txt);
+    // Spinge dog fuori da un altro corpo in orizzontale, senza toccare la velocità verticale
+    void separa_dog(const obj& altro, bn::fixed distanza_min);
 };

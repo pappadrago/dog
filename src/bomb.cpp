@@ -6,8 +6,7 @@
 #include "bn_sprite_items_diecloud.h"
 #include "collision.h"
 #include <bn_sound_items.h>
-#include "bn_sprite_items_bullets8.h"
-#include "bn_sprite_items_smallcloud.h"
+#include "bn_sprite_items_small_bullets.h"
 
 bomb::bomb(const bomb_def& def)
 {
@@ -20,8 +19,8 @@ bomb::bomb(const bomb_def& def)
     ignoreGravity = def.ignoreGravity;
     ignoreWalls = def.ignoreWalls;
 
-        // --- piccolo ---
-    // il FULMINE resta sempre grande: la sua animazione usa tile 32x32
+    // --- piccolo ---
+// il FULMINE resta sempre grande: la sua animazione usa tile 32x32
     piccolo = def.piccolo && tipoProjec != BOMB_FULMINE;
 
     box_dim = piccolo ? bn::fixed(4) : bn::fixed(8);
@@ -29,7 +28,7 @@ bomb::bomb(const bomb_def& def)
 
     if (piccolo)
     {
-        sprite = bn::sprite_items::bullets8.create_sprite(
+        sprite = bn::sprite_items::small_bullets.create_sprite(
             chr_x - HALF_SCREEN_W, chr_y - HALF_SCREEN_H, def.tileIndex);
         // actionExplode viene creata in explode(): serve uno sprite 16x16 nuovo,
         // perché la forma di uno sprite non si cambia con set_tiles()
@@ -127,16 +126,15 @@ void bomb::explode()
     {
         // l'animazione tiene una copia dello sprite 8x8: va azzerata prima di sostituirlo
         actionExplode.reset();
-        if (sprite->affine_mat())
-            sprite->remove_affine_mat();
-        sprite = bn::sprite_items::smallcloud.create_sprite(
+        sprite->remove_affine_mat();
+        sprite = bn::sprite_items::weapons.create_sprite(
             chr_x - HALF_SCREEN_W, chr_y - HALF_SCREEN_H, BOMB_SMALL_EXPLOSION_FIRST_TILE);
         sprite->set_bg_priority(0);
         sprite->set_camera(g_camera);
         const int T = BOMB_SMALL_EXPLOSION_FIRST_TILE;
         actionExplode = bn::create_sprite_animate_action_once(
-            *sprite, BOMB_EXPLOSION_FRAME_TICKS, bn::sprite_items::smallcloud.tiles_item(),
-            T + 0, T + 1, T + 2, T + 3, T + 4, T + 5, T + 6, T + 7, T + 8);
+            *sprite, BOMB_EXPLOSION_FRAME_TICKS, bn::sprite_items::weapons.tiles_item(),
+            T + 0, T + 1, T + 2, T + 3, T + 4);
     }
 
     sprite->set_visible(true);

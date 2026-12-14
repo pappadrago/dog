@@ -696,9 +696,9 @@ void enemy::move_sleeper()
 void enemy::update_attack()
 {
     if (attack_cd > 0) { attack_cd--; return; }
-    if (!(attributo & (ATTR_PROJ_MASK | ATTR_MELEE | ATTR_BASH))) return;
     if (tipo == MOVE_RAT) return;   // il topo spara solo da move_rat(), quando è bloccato durante l'inseguimento
-    
+    if (!(attributo & (ATTR_PROJ_MASK | ATTR_MELEE | ATTR_BASH))) return;
+
     bn::fixed dist2dog = dist_to_dog();
     if (dist2dog.integer() > HALF_SCREEN_W)return;
     bn::fixed disty2dog = disty_to_dog();
@@ -758,20 +758,17 @@ void enemy::beHitByBark(int _dir, bn::fixed power)
 void enemy::beHitByDog(int danno)
 {
     if (tipo == MOVE_TURRET) return;
-    const bool vulnerabile = invulnerability == 0;
+    if (invulnerability > 0) return;   // già colpito: niente nuovo impulso
 
     chr_vy = ENEMY_MEDIUM_JUMP_VY;
-    chr_vx = g_dog->chr_vx > 0 ? SMALL_VX_R : SMALL_VX_L;
+    chr_vx = (g_dog->chr_x < chr_x) ? SMALL_VX_R : SMALL_VX_L;
     chr_accx = bn::fixed(0);
-    currentAction = ACTION_STUN;
-    ticks2action = 60;
 
-    if (vulnerabile)
-    {
-        invulnerability = 60;
-        takeDamage(danno);
-        g_healthbar->show(this);
-    }
+    currentAction = ACTION_STUN;
+    ticks2action = invulnerability = 60;
+
+    takeDamage(danno);
+    g_healthbar->show(this);
 }
 
 void enemy::beHitByShockwave(int _dir)
@@ -1021,7 +1018,8 @@ void enemy::move_rat()
 
     // Insegue dog solo se lo vede ed è circa alla sua altezza; altrimenti pattuglia.
     // Sotto i 6 px di distanza non cambia direzione, per evitare il jitter quando gli passa sopra.
-    bool insegue = dog_in_sight() && disty_to_dog() < enemy_config::RAT_CHASE_DY
+    bool is_dog_in_sight = dog_in_sight();
+    bool insegue = is_dog_in_sight && disty_to_dog() < enemy_config::RAT_CHASE_DY
         && !g_dog->invulnerability;
     int d = dir;
     if (insegue && dist_to_dog() > 6)
@@ -1036,15 +1034,17 @@ void enemy::move_rat()
 
     if (muro_o_bordo || gradino)
     {
+
+        if (attack_cd == 0 && is_dog_in_sight && (attributo & ATTR_PROJ_MASK))
+        {
+            fire(pick_projectile());   // sceglie a caso tra i proiettili attivi
+            attack_cd = enemy_config::RAT_FIRE_PERIOD;
+        }
+
         if (insegue)             // non si butta nel vuoto e non sbatte: si ferma e spara (se può)
         {
             dir = d;
             chr_accx = 0;
-            if (attack_cd == 0 && (attributo & ATTR_PROJ_MASK))
-            {
-                fire(pick_projectile());   // sceglie a caso tra i proiettili attivi
-                attack_cd = enemy_config::RAT_FIRE_PERIOD;
-            }
             return;
         }
         d = -d;                  // in pattuglia: inverte
