@@ -105,34 +105,31 @@ BN_CODE_IWRAM void bomb::update()
 
     }
 
-    bool hit = check_collision_16(*this);
+    bool hit = piccolo ? check_collision_8(*this) : check_collision_16(*this);
     if (hit)
     {
         switch (tipoProjec) {
         case BOMB_MINA:
-            if (lifetime - ticks2action > BOMB_MINA_FUSE_TICKS) {
-                ticks2action = lifetime - BOMB_MINA_FUSE_TICKS;
-            }
+            // invariato
             break;
         case BOMB_BOMB:
         case BOMB_FULMINE:
-            explode(); // dopo l'animazione di esplosione, si nasconderà da solo
-            g_dog->dog_damage_and_jump(15, g_dog->chr_x < chr_x);
+            explode();
+            g_dog->dog_damage_and_jump(danno(15), g_dog->chr_x < chr_x);
             break;
         case BOMB_BULLET:
-            explode(); // dopo l'animazione di esplosione, si nasconderà da solo
-            g_dog->dog_damage_and_jump(5, g_dog->chr_x < chr_x);
+            explode();
+            g_dog->dog_damage_and_jump(danno(5), g_dog->chr_x < chr_x);
             break;
         default:
-            g_dog->dog_damage_and_jump(3, g_dog->chr_x < chr_x);
-            if (tipoProjec != BOMB_DAGGER) { // se non è una spada, nascondi
+            g_dog->dog_damage_and_jump(danno(3), g_dog->chr_x < chr_x);
+            if (tipoProjec != BOMB_DAGGER) {
                 hide_and_finish();
             }
             break;
         }
     }
-
-
+    
     // --- Sprite ---
 
     bn::fixed dx = 0;
