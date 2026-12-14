@@ -133,7 +133,8 @@ int contact_damage = 1;   // danno a dog per contatto fisico
     virtual ~enemy() = default;  // distruttore virtual obbligatorio
 
     void beHitByBark(int _dir, bn::fixed power = 0);
-    void beHitByDog();
+    bool is_intangible() const { return tipo == MOVE_BLINKER && fase == 1; }
+    void beHitByDog(int danno = 10);
     void beHitByShockwave(int _dir);   // _dir: direzione in cui il nemico viene spinto (opposta al cane)
     void beHitByCassa(int damage);
 
