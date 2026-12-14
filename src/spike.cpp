@@ -120,11 +120,13 @@ void spike::controlla_cane()
 
     if (hit)
     {
-        // verso l'alto: rimbalzo in su; verso il basso: spinto via dal soffitto
+        if (g_dog->invulnerability == 0)
+        {
+            g_dog->dog_damage(def.danno);
+            g_dog->invulnerability = 60;
+        }
         g_dog->chr_vy = def.verso_basso ? bn::fixed(1.5) : MEDIUM_JUMP_VY;
         g_dog->chr_vx = (g_dog->chr_x < cx) ? SMALL_VX_L : SMALL_VX_R;
-        g_dog->invulnerability = 60;
-        g_dog->dog_damage(def.danno);
     }
 }
 
