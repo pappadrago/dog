@@ -548,7 +548,7 @@ if (g_boss.has_value() && g_boss->attivo && g_boss->life > 0)
             screen_shake(GROUND_POUND_SHAKE_TICKS, GROUND_POUND_SHAKE_AMP);
             for (enemy* enem : *g_enemies)
             {
-                if (enem->distrutto || enem->invulnerability > 0) continue;
+                if (enem->distrutto || enem->is_intangible()) continue;
 
                 if (bn::abs(enem->chr_x - chr_x) < GROUND_POUND_ONDA_RAGGIO_X &&
                     bn::abs(enem->chr_y - chr_y) < GROUND_POUND_ONDA_RAGGIO_Y)
