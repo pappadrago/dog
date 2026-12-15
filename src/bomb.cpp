@@ -28,8 +28,11 @@ bomb::bomb(const bomb_def& def)
 
     if (piccolo)
     {
+        int n = def.tileIndex;
         sprite = bn::sprite_items::small_bullets.create_sprite(
-            chr_x - HALF_SCREEN_W, chr_y - HALF_SCREEN_H, def.tileIndex);
+            chr_x - HALF_SCREEN_W, chr_y - HALF_SCREEN_H, n);
+        actionBullet = bn::create_sprite_animate_action_forever(
+            *sprite, 4, bn::sprite_items::bullets8.tiles_item(), n+0, n+1, n+2, n+3);        
         // actionExplode viene creata in explode(): serve uno sprite 16x16 nuovo,
         // perché la forma di uno sprite non si cambia con set_tiles()
     }
@@ -126,6 +129,7 @@ void bomb::explode()
     {
         // l'animazione tiene una copia dello sprite 8x8: va azzerata prima di sostituirlo
         actionExplode.reset();
+        actionBullet.reset();
         sprite->remove_affine_mat();
         sprite = bn::sprite_items::weapons.create_sprite(
             chr_x - HALF_SCREEN_W, chr_y - HALF_SCREEN_H, BOMB_SMALL_EXPLOSION_FIRST_TILE);
