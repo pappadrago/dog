@@ -72,12 +72,27 @@ static void spawn_drop(bn::fixed x, bn::fixed y)
     it->drop_at(x, y);
 }
 
+static int tile_coppia(const enemy_def& def)
+{
+    if (def.tile != ENEMY_TILE_RANDOM)
+        return def.tile;
+
+    switch (def.tipo)
+    {
+    case enemy_tipo::MOVE_FLYER:     return enemy_config::FLYER_TILE;
+    case enemy_tipo::MOVE_GHOST_SHY: return enemy_config::GHOST_SHY_TILE;
+    default:                         return enemy_config::GHOST_TILE;
+    }
+}
+
 enemy::enemy(const enemy_def& def)
 {
     tipo = def.tipo;
     attributo = def.attributo;
     bn::sprite_item spr_itm = bn::sprite_items::enemies;
-    int N = g_rng.get_int(9) * 3;
+    int N = def.tile;
+    if (N == ENEMY_TILE_RANDOM)   // finché non specificata nella def
+        N = (tipo == enemy_tipo::MOVE_RAT) ? enemy_config::RAT_TILE_A : g_rng.get_int(9) * 3;
 
     switch (tipo)
     {
@@ -109,28 +124,24 @@ enemy::enemy(const enemy_def& def)
     }
     else if (tipo == enemy_tipo::MOVE_RAT)
     {
-        if (g_rng.get_bool()) {
+        if (N == enemy_config::RAT_TILE_A)   // variante con corsa a 6 frame
+        {
             actionStand = bn::create_sprite_animate_action_forever(
-                *sprite, 6, spr_itm.tiles_item(),
-                34, 35
-            );
+                *sprite, 6, spr_itm.tiles_item(), N + 4, N + 5);
             actionWalk = bn::create_sprite_animate_action_forever(
-                *sprite, 1, spr_itm.tiles_item(),
-                30, 31, 32, 33, 34, 35);
+                *sprite, 1, spr_itm.tiles_item(), N, N + 1, N + 2, N + 3, N + 4, N + 5);
         }
-        else {
-            int b = g_rng.get_bool() ? 38 : 40;
+        else                                 // variante a 2 frame (es. 38, 40)
+        {
             actionStand = actionWalk = bn::create_sprite_animate_action_forever(
-                *sprite, 6, spr_itm.tiles_item(),
-                b, b + 1);
-        }
+                *sprite, 6, spr_itm.tiles_item(), N, N + 1);
+        }        
     }
     else if (tipo == enemy_tipo::MOVE_FLYER || tipo == enemy_tipo::MOVE_GHOST || tipo == enemy_tipo::MOVE_GHOST_SHY)
     {
+        int t = tile_coppia(def);
         actionWalk = actionStand = bn::create_sprite_animate_action_forever(
-            *sprite, 12, spr_itm.tiles_item(),
-            36, 37
-        );
+            *sprite, 12, spr_itm.tiles_item(), t, t + 1);
     }
     else {
         actionStand = bn::create_sprite_animate_action_forever(

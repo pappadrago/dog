@@ -68,12 +68,12 @@ namespace megadog_s1 {
         { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 2504, 208, 80 },  // col 156
         { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 2936, 208, 80 },  // col 183
         { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 1896, 216, 80 },  // platformize: nemico aggiunto
-        { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_FIREBALL, 272, 208, 60 },
-        { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_FIREBALL, 1120, 416, 60 },
-        { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_FIREBALL, 2128, 208, 60 },
-        { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_FIREBALL, 1008, 208, 60 }, // col 63, appoggio riga 14
-        { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_FIREBALL, 1408, 208, 60 }, // col 88, appoggio riga 14
-        { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_FIREBALL, 2720, 144, 60 }, // col 170, appoggio riga 10
+        { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_FIREBALL|enemy_attr::ATTR_AIM, 272, 208, 60 },
+        { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_FIREBALL|enemy_attr::ATTR_AIM, 1120, 416, 60 },
+        { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_FIREBALL|enemy_attr::ATTR_AIM, 2128, 208, 60 },
+        { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_FIREBALL|enemy_attr::ATTR_AIM, 1008, 208, 60 }, // col 63, appoggio riga 14
+        { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_FIREBALL|enemy_attr::ATTR_AIM, 1408, 208, 60 }, // col 88, appoggio riga 14
+        { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_FIREBALL|enemy_attr::ATTR_AIM, 2720, 144, 60 }, // col 170, appoggio riga 10
 
 
         { enemy_tipo::MOVE_TURRET, enemy_attr::ATTR_BULLET, 548, 144, 60 },

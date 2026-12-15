@@ -79,13 +79,16 @@ enum enemy_attr : int32_t
 
 // Definizione statica di un nemico posizionato in uno schema.
 // Le tabelle per schema stanno in <schema>_enemies.h (es. s1_enemies.h)
+#define ENEMY_TILE_RANDOM 255   // valore di default: sceglie una tile a caso (comportamento vecchio)
+
 struct enemy_def
 {
-    uint8_t  tipo;             // TIPO_NEMICO_*
-    uint16_t  attributo;        // enemy_attr::ATTR_*
-    int16_t  x;                // posizione iniziale (coordinate mondo)
-    int16_t  y;                // posizione iniziale (coordinate mondo)
-    uint16_t delay;            // ticks2action iniziale, prima del primo cambio di stato
+    uint8_t  tipo;
+    uint16_t attributo;
+    int16_t  x;
+    int16_t  y;
+    uint16_t delay;
+    uint8_t  tile = ENEMY_TILE_RANDOM;   // tile base dello sprite nella sheet enemies
 };
 
 class enemy : public live_obj
@@ -110,7 +113,7 @@ public:
     uint16_t attack_cd = 0;
     int16_t vita_residua_ticks = -1;   // era int: il massimo è 600
     const enemy_def* def_origine = nullptr;   // != nullptr: nemico di tabella, rinasce dopo l'eliminazione
-int contact_damage = 1;   // danno a dog per contatto fisico
+    int contact_damage = 1;   // danno a dog per contatto fisico
 
     __extension__ union
     {
@@ -214,12 +217,18 @@ namespace enemy_config {
     constexpr int TURRET_TILE_C = 22;
     constexpr int TURRET_TILE_D = 23;
 
-        // --- RAT ---
-    constexpr int       RAT_TILE_A          = 30;           // 3 frame consecutivi: RAT_TILE_A .. RAT_TILE_A+2
-    constexpr bn::fixed RAT_MAX_VX          = bn::fixed(2.0);
-    constexpr bn::fixed RAT_ACCEL           = bn::fixed(0.4);
-    constexpr bn::fixed RAT_CHASE_DY        = bn::fixed(24);  // insegue solo se dog è circa alla sua altezza
-    constexpr int       RAT_LIFE            = 20;
-    constexpr int       RAT_CONTACT_DAMAGE  = 2;
-    constexpr int       RAT_FIRE_PERIOD     = 90;   // frame minimi tra due colpi del topo
+    // --- RAT ---
+    constexpr int       RAT_TILE_A = 30;
+    constexpr bn::fixed RAT_MAX_VX = bn::fixed(2.0);
+    constexpr bn::fixed RAT_ACCEL = bn::fixed(0.4);
+    constexpr bn::fixed RAT_CHASE_DY = bn::fixed(24);  // insegue solo se dog è circa alla sua altezza
+    constexpr int       RAT_LIFE = 20;
+    constexpr int       RAT_CONTACT_DAMAGE = 2;
+    constexpr int       RAT_FIRE_PERIOD = 90;   // frame minimi tra due colpi del topo
+
+
+    // --- Coppie di tile (frame t, t+1) dei nemici volanti: sostituisci con gli indici reali ---
+    constexpr int FLYER_TILE = 36;
+    constexpr int GHOST_TILE = 42;
+    constexpr int GHOST_SHY_TILE = 46;
 }
