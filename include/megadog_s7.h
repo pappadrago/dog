@@ -49,15 +49,15 @@ namespace megadog_s7 {
     constexpr int piattaforme_mobili_count = sizeof(piattaforme_mobili) / sizeof(piattaforme_mobili[0]);
     constexpr enemy_def enemies[] = {
         { enemy_tipo::MOVE_GHOST, enemy_attr::ATTR_NONE, 296, 464, 80 },  // col 18
-        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 904, 464, 80 },  // col 56
+        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 904, 464, 80, 3 },  // col 56
         { enemy_tipo::MOVE_GHOST, enemy_attr::ATTR_NONE, 1736, 464, 80 },  // col 108
-        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_BOMB, 136, 336, 80 },  // col 8
-        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_BOMB, 456, 304, 80 },  // col 28
-        { enemy_tipo::MOVE_CHASE, enemy_attr::ATTR_BASH, 1032, 304, 80 },  // col 64
-        { enemy_tipo::MOVE_MELEE, enemy_attr::ATTR_MELEE, 1352, 272, 80 },  // col 84
+        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_BOMB, 136, 336, 80, 21 },  // col 8
+        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_BOMB, 456, 304, 80, 15 },  // col 28
+        { enemy_tipo::MOVE_CHASE, enemy_attr::ATTR_BASH, 1032, 304, 80, 0 },  // col 64
+        { enemy_tipo::MOVE_MELEE, enemy_attr::ATTR_MELEE, 1352, 272, 80, 27 },  // col 84
         { enemy_tipo::MOVE_GHOST_SHY, enemy_attr::ATTR_NONE, 1912, 176, 80 },  // col 119
-        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_BOMB, 1864, 176, 80 },  // col 116
-        { enemy_tipo::MOVE_STATIC_JUMP, enemy_attr::ATTR_BOMB, 2248, 272, 80 },  // col 140
+        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_BOMB, 1864, 176, 80, 6 },  // col 116
+        { enemy_tipo::MOVE_STATIC_JUMP, enemy_attr::ATTR_BOMB, 2248, 272, 80, 12 },  // col 140
         { enemy_tipo::MOVE_GHOST_SHY, enemy_attr::ATTR_NONE, 2536, 208, 80 },  // col 158
         { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 432, 304, 60 },
         { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 1024, 304, 60 },

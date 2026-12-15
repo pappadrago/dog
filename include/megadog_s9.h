@@ -59,21 +59,21 @@ namespace megadog_s9 {
     };
     constexpr int piattaforme_mobili_count = sizeof(piattaforme_mobili) / sizeof(piattaforme_mobili[0]);
     constexpr enemy_def enemies[] = {
-        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_BOMB, 200, 400, 80 },  // col 12
-        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_ARROW | ATTR_AIM, 456, 336, 80 },  // col 28
-        { enemy_tipo::MOVE_CHASE_SHY, enemy_attr::ATTR_NONE, 648, 336, 80 },  // col 40
-        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 872, 432, 80 },  // col 54
+        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_BOMB, 200, 400, 80, 15 },  // col 12
+        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_ARROW | ATTR_AIM, 456, 336, 80, 6 },  // col 28
+        { enemy_tipo::MOVE_CHASE_SHY, enemy_attr::ATTR_NONE, 648, 336, 80, 0 },  // col 40
+        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 872, 432, 80, 24 },  // col 54
         { enemy_tipo::MOVE_GHOST, enemy_attr::ATTR_NONE, 1160, 432, 80 },  // col 72
-        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_BOMB, 1384, 432, 80 },  // col 86
-        { enemy_tipo::MOVE_CHASE, enemy_attr::ATTR_BASH, 904, 272, 80 },  // col 56
-        { enemy_tipo::MOVE_MELEE, enemy_attr::ATTR_MELEE, 1256, 208, 80 },  // col 78
-        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_BOMB, 1592, 144, 80 },  // col 99
-        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_LIGHTNING, 1896, 144, 80 },  // col 118
-        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_BOMB, 2024, 208, 80 },  // col 126
+        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_BOMB, 1384, 432, 80, 9 },  // col 86
+        { enemy_tipo::MOVE_CHASE, enemy_attr::ATTR_BASH, 904, 272, 80, 12 },  // col 56
+        { enemy_tipo::MOVE_MELEE, enemy_attr::ATTR_MELEE, 1256, 208, 80, 21 },  // col 78
+        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_BOMB, 1592, 144, 80, 0 },  // col 99
+        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_LIGHTNING, 1896, 144, 80, 27 },  // col 118
+        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_BOMB, 2024, 208, 80, 3 },  // col 126
         { enemy_tipo::MOVE_GHOST_SHY, enemy_attr::ATTR_NONE, 2408, 272, 80 },  // col 150
-        { enemy_tipo::MOVE_CHASE, enemy_attr::ATTR_BASH, 2824, 400, 80 },  // col 176
-        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_BOMB | ATTR_RESPAWN, 2952, 400, 80 },  // col 184
-        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 1912, 152, 80 },  // platformize: nemico aggiunto
+        { enemy_tipo::MOVE_CHASE, enemy_attr::ATTR_BASH, 2824, 400, 80, 18 },  // col 176
+        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_BOMB | ATTR_RESPAWN, 2952, 400, 80, 6 },  // col 184
+        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 1912, 152, 80, 12 },  // platformize: nemico aggiunto
         { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 400, 336, 60 },
         { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 1024, 272, 60 },
         { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 2400, 272, 60 },

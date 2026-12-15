@@ -58,16 +58,16 @@ namespace megadog_s1 {
     // piattaforme_mobili: nessuno
     constexpr enemy_def enemies[] = {
         { enemy_tipo::MOVE_FLYER, enemy_attr::ATTR_NONE, 260, 68, 80 },  // col 22
-        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 360, 208, 80 },  // col 22
-        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 760, 208, 80 },  // col 47
-        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 1320, 416, 80 },  // col 82
-        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 1656, 416, 80 },  // col 103
-        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 1832, 208, 80 },  // col 114
-        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 2120, 208, 80 },  // col 132
-        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_ARROW, 2184, 208, 80 },  // col 136
-        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 2504, 208, 80 },  // col 156
-        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 2936, 208, 80 },  // col 183
-        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 1896, 216, 80 },  // platformize: nemico aggiunto
+        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 360, 208, 80, 15 },  // col 22
+        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 760, 208, 80, 6 },  // col 47
+        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 1320, 416, 80, 24 },  // col 82
+        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 1656, 416, 80, 3 },  // col 103
+        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 1832, 208, 80, 18 },  // col 114
+        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 2120, 208, 80, 9 },  // col 132
+        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_ARROW, 2184, 208, 80, 27 },  // col 136
+        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 2504, 208, 80, 12 },  // col 156
+        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 2936, 208, 80, 0 },  // col 183
+        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 1896, 216, 80, 21 },  // platformize: nemico aggiunto
         { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_FIREBALL|enemy_attr::ATTR_AIM, 272, 208, 60 },
         { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_FIREBALL|enemy_attr::ATTR_AIM, 1120, 416, 60 },
         { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_FIREBALL|enemy_attr::ATTR_AIM, 2128, 208, 60 },

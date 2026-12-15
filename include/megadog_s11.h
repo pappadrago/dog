@@ -57,17 +57,17 @@ namespace megadog_s11 {
     };
     constexpr int piattaforme_mobili_count = sizeof(piattaforme_mobili) / sizeof(piattaforme_mobili[0]);
     constexpr enemy_def enemies[] = {
-        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_BOMB, 232, 400, 80 },  // col 14
+        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_BOMB, 232, 400, 80, 21 },  // col 14
         { enemy_tipo::MOVE_GHOST, enemy_attr::ATTR_NONE, 360, 400, 80 },  // col 22
-        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_ARROW | ATTR_AIM, 648, 400, 80 },  // col 40
-        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 968, 400, 80 },  // col 60
-        { enemy_tipo::MOVE_CHASE_SHY, enemy_attr::ATTR_FIREBALL | ATTR_AIM, 1416, 400, 80 },  // col 88
-        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_BOMB, 1736, 208, 80 },  // col 108
-        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_LIGHTNING, 1832, 176, 80 },  // col 114
+        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_ARROW | ATTR_AIM, 648, 400, 80, 3 },  // col 40
+        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 968, 400, 80, 18 },  // col 60
+        { enemy_tipo::MOVE_CHASE_SHY, enemy_attr::ATTR_FIREBALL | ATTR_AIM, 1416, 400, 80, 12 },  // col 88
+        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_BOMB, 1736, 208, 80, 6 },  // col 108
+        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_LIGHTNING, 1832, 176, 80, 24 },  // col 114
         { enemy_tipo::MOVE_GHOST_SHY, enemy_attr::ATTR_NONE, 2184, 400, 80 },  // col 136
-        { enemy_tipo::MOVE_CHASE, enemy_attr::ATTR_BASH, 2760, 400, 80 },  // col 172
-        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_BOMB | ATTR_RESPAWN, 2888, 400, 80 },  // col 180
-        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 1848, 408, 80 },  // platformize: nemico aggiunto
+        { enemy_tipo::MOVE_CHASE, enemy_attr::ATTR_BASH, 2760, 400, 80, 9 },  // col 172
+        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_BOMB | ATTR_RESPAWN, 2888, 400, 80, 0 },  // col 180
+        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 1848, 408, 80, 27 },  // platformize: nemico aggiunto
         { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 128, 400, 60 },
         { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 1024, 400, 60 },
         { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 2160, 400, 60 },

@@ -51,17 +51,17 @@ namespace megadog_s2 {
     constexpr int piattaforme_count = sizeof(piattaforme) / sizeof(piattaforme[0]);
     // piattaforme_mobili: nessuno
     constexpr enemy_def enemies[] = {
-        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 392, 304, 80 },  // col 24
-        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 536, 304, 80 },  // col 33
-        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_ARROW, 936, 288, 80 },  // col 58
-        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 1144, 464, 80 },  // col 71
-        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 1448, 288, 80 },  // col 90
-        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_ARROW, 1864, 176, 80 },  // col 116
-        { enemy_tipo::MOVE_STATIC_JUMP, enemy_attr::ATTR_NONE, 2120, 288, 80 },  // col 132
-        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 2376, 288, 80 },  // col 148
-        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_ARROW, 2824, 288, 80 },  // col 176
-        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 2904, 288, 80 },  // col 181
-        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 1912, 296, 80 },  // platformize: nemico aggiunto
+        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 392, 304, 80, 9 },  // col 24
+        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 536, 304, 80, 24 },  // col 33
+        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_ARROW, 936, 288, 80, 15 },  // col 58
+        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 1144, 464, 80, 3 },  // col 71
+        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 1448, 288, 80, 18 },  // col 90
+        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_ARROW, 1864, 176, 80, 0 },  // col 116
+        { enemy_tipo::MOVE_STATIC_JUMP, enemy_attr::ATTR_NONE, 2120, 288, 80, 27 },  // col 132
+        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 2376, 288, 80, 12 },  // col 148
+        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_ARROW, 2824, 288, 80, 6 },  // col 176
+        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 2904, 288, 80, 21 },  // col 181
+        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_NONE, 1912, 296, 80, 6 },  // platformize: nemico aggiunto
         { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 128, 304, 60 },
         { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 1104, 288, 60 },
         { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 2048, 288, 60 },

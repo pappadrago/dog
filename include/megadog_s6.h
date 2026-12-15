@@ -55,16 +55,16 @@ namespace megadog_s6 {
     };
     constexpr int piattaforme_mobili_count = sizeof(piattaforme_mobili) / sizeof(piattaforme_mobili[0]);
     constexpr enemy_def enemies[] = {
-        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_BOMB, 264, 432, 80 },  // col 16
-        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_GRAVITY_ARROW | ATTR_AIM, 552, 432, 80 },  // col 34
-        { enemy_tipo::MOVE_CHASE_SHY, enemy_attr::ATTR_FIREBALL | ATTR_AIM, 1000, 432, 80 },  // col 62
-        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_LIGHTNING, 1592, 432, 80 },  // col 99
-        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_BOMB, 2056, 432, 80 },  // col 128
-        { enemy_tipo::MOVE_CHASE_SHY, enemy_attr::ATTR_FIREBALL | ATTR_AIM, 1736, 272, 80 },  // col 108
-        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_LIGHTNING, 2408, 272, 80 },  // col 150
-        { enemy_tipo::MOVE_MELEE, enemy_attr::ATTR_MELEE, 2536, 272, 80 },  // col 158
-        { enemy_tipo::MOVE_CHASE, enemy_attr::ATTR_BASH, 2152, 272, 80 },  // col 134
-        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_LIGHTNING, 2824, 128, 80 },  // col 176
+        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_BOMB, 264, 432, 80, 12 },  // col 16
+        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_GRAVITY_ARROW | ATTR_AIM, 552, 432, 80, 0 },  // col 34
+        { enemy_tipo::MOVE_CHASE_SHY, enemy_attr::ATTR_FIREBALL | ATTR_AIM, 1000, 432, 80, 21 },  // col 62
+        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_LIGHTNING, 1592, 432, 80, 24 },  // col 99
+        { enemy_tipo::MOVE_PATROL, enemy_attr::ATTR_BOMB, 2056, 432, 80, 15 },  // col 128
+        { enemy_tipo::MOVE_CHASE_SHY, enemy_attr::ATTR_FIREBALL | ATTR_AIM, 1736, 272, 80, 3 },  // col 108
+        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_LIGHTNING, 2408, 272, 80, 3 },  // col 150
+        { enemy_tipo::MOVE_MELEE, enemy_attr::ATTR_MELEE, 2536, 272, 80, 18 },  // col 158
+        { enemy_tipo::MOVE_CHASE, enemy_attr::ATTR_BASH, 2152, 272, 80, 9 },  // col 134
+        { enemy_tipo::MOVE_STATIC, enemy_attr::ATTR_LIGHTNING, 2824, 128, 80, 27 },  // col 176
         { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 128, 432, 60 },
         { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 1744, 272, 60 },
         { enemy_tipo::MOVE_RAT, enemy_attr::ATTR_NONE, 2112, 272, 60 },
