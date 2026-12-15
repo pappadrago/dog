@@ -151,7 +151,11 @@ BN_CODE_IWRAM void bomb::update()
         else actionFulmine->reset();
     }
 
-    if (tipoProjec == BOMB_BULLET) {
+        if (piccolo) {
+        if (actionBullet.has_value())
+            actionBullet->update();
+    }
+    else if (tipoProjec == BOMB_BULLET) {
         if (actionStartBullet.has_value() && !actionStartBullet->done()) {
             actionStartBullet->update();
         }
